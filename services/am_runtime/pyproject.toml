@@ -1,0 +1,18 @@
+[project]
+name = "am-runtime"
+version = "0.1.0"
+description = "Runtime service: image builds and hardened agent workloads (docker / kubernetes back ends)."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "am-common",
+    "am-contracts",
+    "docker>=7.2,<8",
+    "kubernetes>=37,<38",
+]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/am_runtime"]

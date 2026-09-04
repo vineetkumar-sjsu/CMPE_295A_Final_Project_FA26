@@ -1,0 +1,21 @@
+[project]
+name = "agentmkt-testkit"
+version = "0.1.0"
+description = "Fake broker, scenario runner, assertion engine and SDK conformance suite."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "agentmkt-sdk",
+    "am-contracts",
+    "am-policy",
+    "am-llm-rules",
+    "demo-saas-core",
+    "fastapi>=0.165,<0.166",
+    "uvicorn[standard]>=0.55,<0.56",
+]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agentmkt_testkit"]

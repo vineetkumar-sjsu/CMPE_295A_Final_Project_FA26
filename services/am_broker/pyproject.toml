@@ -1,0 +1,22 @@
+[project]
+name = "am-broker"
+version = "0.1.0"
+description = "Capability broker (agent-facing /sdk/v1, internal /internal/v1, /mcp in P3)."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "am-common",
+    "am-contracts",
+    "am-mcp-facade",
+    "demo-saas-core",
+    "pyjwt>=2.15,<3",
+    "cryptography>=50,<51",
+    "stripe>=17.1,<18",
+    "jsonschema>=4.26,<5",
+]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/am_broker"]

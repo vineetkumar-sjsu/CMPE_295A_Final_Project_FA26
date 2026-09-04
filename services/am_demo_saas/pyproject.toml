@@ -1,0 +1,17 @@
+[project]
+name = "am-demo-saas"
+version = "0.1.0"
+description = "demo-saas sandbox service (workspaces, sandbox tools, read-only UI)."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "am-common",
+    "am-contracts",
+    "demo-saas-core",
+]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/am_demo_saas"]
