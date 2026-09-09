@@ -201,7 +201,7 @@ Packages declare compatible ranges (`>=X.Y,<next`); `uv.lock` holds these exact 
 
 ### 4.5 CI actions
 
-`actions/checkout@v7`, `actions/setup-node@v7`, `astral-sh/setup-uv@v10` (with `version: 0.13.10`), `actions/upload-artifact@v7`, runner `ubuntu-24.04`.
+`actions/checkout@v7`, `actions/setup-node@v7`, `astral-sh/setup-uv@v10.4.0` (full tag; this action publishes no major-version tag; `version: 0.13.10`), `actions/upload-artifact@v7`, runner `ubuntu-24.04`.
 
 ## 5. API conventions (all services)
 
