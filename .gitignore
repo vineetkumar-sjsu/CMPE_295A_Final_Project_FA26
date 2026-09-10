@@ -10,6 +10,7 @@ coverage.xml
 htmlcov/
 dist/
 build/
+!services/am_runtime/build/
 *.egg-info/
 # Node
 node_modules/
