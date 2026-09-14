@@ -1,0 +1,1293 @@
+{
+  "$defs": {
+    "ArtifactEvent": {
+      "properties": {
+        "attempt": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ArtifactPayload"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "source": {
+          "const": "agent",
+          "title": "Source",
+          "type": "string"
+        },
+        "type": {
+          "const": "artifact",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "attempt",
+        "occurred_at",
+        "source",
+        "type",
+        "payload"
+      ],
+      "title": "ArtifactEvent",
+      "type": "object"
+    },
+    "ArtifactPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "maxLength": 65536,
+          "title": "Content",
+          "type": "string"
+        },
+        "media_type": {
+          "enum": [
+            "text/plain",
+            "text/markdown",
+            "application/json",
+            "text/csv"
+          ],
+          "title": "Media Type",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "media_type",
+        "content"
+      ],
+      "title": "ArtifactPayload",
+      "type": "object"
+    },
+    "AttemptFinishedEvent": {
+      "properties": {
+        "attempt": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/AttemptFinishedPayload"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "source": {
+          "const": "platform",
+          "title": "Source",
+          "type": "string"
+        },
+        "type": {
+          "const": "attempt_finished",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "attempt",
+        "occurred_at",
+        "source",
+        "type",
+        "payload"
+      ],
+      "title": "AttemptFinishedEvent",
+      "type": "object"
+    },
+    "AttemptFinishedPayload": {
+      "properties": {
+        "attempt": {
+          "minimum": 1,
+          "title": "Attempt",
+          "type": "integer"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Code"
+        },
+        "outcome": {
+          "$ref": "#/$defs/AttemptOutcome"
+        }
+      },
+      "required": [
+        "attempt",
+        "outcome"
+      ],
+      "title": "AttemptFinishedPayload",
+      "type": "object"
+    },
+    "AttemptOutcome": {
+      "enum": [
+        "succeeded",
+        "failed",
+        "cancelled",
+        "lost",
+        "crashed",
+        "oom",
+        "timeout"
+      ],
+      "title": "AttemptOutcome",
+      "type": "string"
+    },
+    "AttemptStartedEvent": {
+      "properties": {
+        "attempt": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/AttemptStartedPayload"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "source": {
+          "const": "platform",
+          "title": "Source",
+          "type": "string"
+        },
+        "type": {
+          "const": "attempt_started",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "attempt",
+        "occurred_at",
+        "source",
+        "type",
+        "payload"
+      ],
+      "title": "AttemptStartedEvent",
+      "type": "object"
+    },
+    "AttemptStartedPayload": {
+      "properties": {
+        "attempt": {
+          "minimum": 1,
+          "title": "Attempt",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "attempt"
+      ],
+      "title": "AttemptStartedPayload",
+      "type": "object"
+    },
+    "ChildRunFinishedEvent": {
+      "properties": {
+        "attempt": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ChildRunFinishedPayload"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "source": {
+          "const": "platform",
+          "title": "Source",
+          "type": "string"
+        },
+        "type": {
+          "const": "child_run_finished",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "attempt",
+        "occurred_at",
+        "source",
+        "type",
+        "payload"
+      ],
+      "title": "ChildRunFinishedEvent",
+      "type": "object"
+    },
+    "ChildRunFinishedPayload": {
+      "properties": {
+        "agent_slug": {
+          "title": "Agent Slug",
+          "type": "string"
+        },
+        "child_run_id": {
+          "title": "Child Run Id",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/RunState"
+        }
+      },
+      "required": [
+        "child_run_id",
+        "agent_slug",
+        "state"
+      ],
+      "title": "ChildRunFinishedPayload",
+      "type": "object"
+    },
+    "ChildRunStartedEvent": {
+      "properties": {
+        "attempt": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ChildRunStartedPayload"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "source": {
+          "const": "platform",
+          "title": "Source",
+          "type": "string"
+        },
+        "type": {
+          "const": "child_run_started",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "attempt",
+        "occurred_at",
+        "source",
+        "type",
+        "payload"
+      ],
+      "title": "ChildRunStartedEvent",
+      "type": "object"
+    },
+    "ChildRunStartedPayload": {
+      "properties": {
+        "agent_slug": {
+          "title": "Agent Slug",
+          "type": "string"
+        },
+        "child_run_id": {
+          "title": "Child Run Id",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "child_run_id",
+        "agent_slug",
+        "key"
+      ],
+      "title": "ChildRunStartedPayload",
+      "type": "object"
+    },
+    "InputAnsweredEvent": {
+      "properties": {
+        "attempt": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/InputAnsweredPayload"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "source": {
+          "const": "platform",
+          "title": "Source",
+          "type": "string"
+        },
+        "type": {
+          "const": "input_answered",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "attempt",
+        "occurred_at",
+        "source",
+        "type",
+        "payload"
+      ],
+      "title": "InputAnsweredEvent",
+      "type": "object"
+    },
+    "InputAnsweredPayload": {
+      "properties": {
+        "input_request_id": {
+          "title": "Input Request Id",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "summary": {
+          "description": "The choice, or \"answered\"",
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input_request_id",
+        "key",
+        "summary"
+      ],
+      "title": "InputAnsweredPayload",
+      "type": "object"
+    },
+    "InputCancelledEvent": {
+      "properties": {
+        "attempt": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/InputCancelledPayload"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "source": {
+          "const": "platform",
+          "title": "Source",
+          "type": "string"
+        },
+        "type": {
+          "const": "input_cancelled",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "attempt",
+        "occurred_at",
+        "source",
+        "type",
+        "payload"
+      ],
+      "title": "InputCancelledEvent",
+      "type": "object"
+    },
+    "InputCancelledPayload": {
+      "properties": {
+        "input_request_id": {
+          "title": "Input Request Id",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input_request_id",
+        "key"
+      ],
+      "title": "InputCancelledPayload",
+      "type": "object"
+    },
+    "InputExpiredEvent": {
+      "properties": {
+        "attempt": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/InputExpiredPayload"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "source": {
+          "const": "platform",
+          "title": "Source",
+          "type": "string"
+        },
+        "type": {
+          "const": "input_expired",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "attempt",
+        "occurred_at",
+        "source",
+        "type",
+        "payload"
+      ],
+      "title": "InputExpiredEvent",
+      "type": "object"
+    },
+    "InputExpiredPayload": {
+      "properties": {
+        "input_request_id": {
+          "title": "Input Request Id",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input_request_id",
+        "key"
+      ],
+      "title": "InputExpiredPayload",
+      "type": "object"
+    },
+    "InputRequestKind": {
+      "enum": [
+        "agent",
+        "policy"
+      ],
+      "title": "InputRequestKind",
+      "type": "string"
+    },
+    "InputRequestedEvent": {
+      "properties": {
+        "attempt": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/InputRequestedPayload"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "source": {
+          "const": "platform",
+          "title": "Source",
+          "type": "string"
+        },
+        "type": {
+          "const": "input_requested",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "attempt",
+        "occurred_at",
+        "source",
+        "type",
+        "payload"
+      ],
+      "title": "InputRequestedEvent",
+      "type": "object"
+    },
+    "InputRequestedPayload": {
+      "properties": {
+        "input_request_id": {
+          "title": "Input Request Id",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/InputRequestKind"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "input_request_id",
+        "key",
+        "kind",
+        "title"
+      ],
+      "title": "InputRequestedPayload",
+      "type": "object"
+    },
+    "LlmCallEvent": {
+      "properties": {
+        "attempt": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/LlmCallPayload"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "source": {
+          "const": "platform",
+          "title": "Source",
+          "type": "string"
+        },
+        "type": {
+          "const": "llm_call",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "attempt",
+        "occurred_at",
+        "source",
+        "type",
+        "payload"
+      ],
+      "title": "LlmCallEvent",
+      "type": "object"
+    },
+    "LlmCallPayload": {
+      "properties": {
+        "cost_micros": {
+          "minimum": 0,
+          "title": "Cost Micros",
+          "type": "integer"
+        },
+        "input_tokens": {
+          "minimum": 0,
+          "title": "Input Tokens",
+          "type": "integer"
+        },
+        "latency_ms": {
+          "minimum": 0,
+          "title": "Latency Ms",
+          "type": "integer"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "output_tokens": {
+          "minimum": 0,
+          "title": "Output Tokens",
+          "type": "integer"
+        },
+        "profile": {
+          "title": "Profile",
+          "type": "string"
+        },
+        "provider": {
+          "title": "Provider",
+          "type": "string"
+        }
+      },
+      "required": [
+        "profile",
+        "provider",
+        "model",
+        "input_tokens",
+        "output_tokens",
+        "cost_micros",
+        "latency_ms"
+      ],
+      "title": "LlmCallPayload",
+      "type": "object"
+    },
+    "LogEvent": {
+      "properties": {
+        "attempt": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/LogPayload"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "source": {
+          "const": "agent",
+          "title": "Source",
+          "type": "string"
+        },
+        "type": {
+          "const": "log",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "attempt",
+        "occurred_at",
+        "source",
+        "type",
+        "payload"
+      ],
+      "title": "LogEvent",
+      "type": "object"
+    },
+    "LogPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "additionalProperties": true,
+          "title": "Fields",
+          "type": "object"
+        },
+        "level": {
+          "enum": [
+            "debug",
+            "info",
+            "warning",
+            "error"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "message": {
+          "maxLength": 4000,
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "level",
+        "message"
+      ],
+      "title": "LogPayload",
+      "type": "object"
+    },
+    "MetricEvent": {
+      "properties": {
+        "attempt": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/MetricPayload"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "source": {
+          "const": "agent",
+          "title": "Source",
+          "type": "string"
+        },
+        "type": {
+          "const": "metric",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "attempt",
+        "occurred_at",
+        "source",
+        "type",
+        "payload"
+      ],
+      "title": "MetricEvent",
+      "type": "object"
+    },
+    "MetricPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "maxLength": 32,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "title": "MetricPayload",
+      "type": "object"
+    },
+    "ProgressEvent": {
+      "properties": {
+        "attempt": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ProgressPayload"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "source": {
+          "const": "agent",
+          "title": "Source",
+          "type": "string"
+        },
+        "type": {
+          "const": "progress",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "attempt",
+        "occurred_at",
+        "source",
+        "type",
+        "payload"
+      ],
+      "title": "ProgressEvent",
+      "type": "object"
+    },
+    "ProgressPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "maxLength": 500,
+          "title": "Message",
+          "type": "string"
+        },
+        "percent": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Percent"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "title": "ProgressPayload",
+      "type": "object"
+    },
+    "RunState": {
+      "enum": [
+        "queued",
+        "preparing",
+        "running",
+        "waiting_input",
+        "cancelling",
+        "succeeded",
+        "failed",
+        "cancelled"
+      ],
+      "title": "RunState",
+      "type": "string"
+    },
+    "StateChangedEvent": {
+      "properties": {
+        "attempt": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/StateChangedPayload"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "source": {
+          "const": "platform",
+          "title": "Source",
+          "type": "string"
+        },
+        "type": {
+          "const": "state_changed",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "attempt",
+        "occurred_at",
+        "source",
+        "type",
+        "payload"
+      ],
+      "title": "StateChangedEvent",
+      "type": "object"
+    },
+    "StateChangedPayload": {
+      "properties": {
+        "from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "to": {
+          "$ref": "#/$defs/RunState"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "title": "StateChangedPayload",
+      "type": "object"
+    },
+    "ToolCallEvent": {
+      "properties": {
+        "attempt": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attempt"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ToolCallPayload"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "source": {
+          "const": "platform",
+          "title": "Source",
+          "type": "string"
+        },
+        "type": {
+          "const": "tool_call",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "attempt",
+        "occurred_at",
+        "source",
+        "type",
+        "payload"
+      ],
+      "title": "ToolCallEvent",
+      "type": "object"
+    },
+    "ToolCallPayload": {
+      "properties": {
+        "args_redacted": {
+          "additionalProperties": true,
+          "title": "Args Redacted",
+          "type": "object"
+        },
+        "backend": {
+          "enum": [
+            "sandbox",
+            "live",
+            "local"
+          ],
+          "title": "Backend",
+          "type": "string"
+        },
+        "decision": {
+          "enum": [
+            "allow",
+            "approved",
+            "deny",
+            "pending",
+            "rejected"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Code"
+        },
+        "status": {
+          "enum": [
+            "reserved",
+            "in_doubt",
+            "ok",
+            "error",
+            "not_executed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "tool": {
+          "title": "Tool",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool",
+        "decision",
+        "status",
+        "args_redacted",
+        "backend"
+      ],
+      "title": "ToolCallPayload",
+      "type": "object"
+    }
+  },
+  "$id": "https://agentmkt.local/schemas/run-event.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "discriminator": {
+    "mapping": {
+      "artifact": "#/$defs/ArtifactEvent",
+      "attempt_finished": "#/$defs/AttemptFinishedEvent",
+      "attempt_started": "#/$defs/AttemptStartedEvent",
+      "child_run_finished": "#/$defs/ChildRunFinishedEvent",
+      "child_run_started": "#/$defs/ChildRunStartedEvent",
+      "input_answered": "#/$defs/InputAnsweredEvent",
+      "input_cancelled": "#/$defs/InputCancelledEvent",
+      "input_expired": "#/$defs/InputExpiredEvent",
+      "input_requested": "#/$defs/InputRequestedEvent",
+      "llm_call": "#/$defs/LlmCallEvent",
+      "log": "#/$defs/LogEvent",
+      "metric": "#/$defs/MetricEvent",
+      "progress": "#/$defs/ProgressEvent",
+      "state_changed": "#/$defs/StateChangedEvent",
+      "tool_call": "#/$defs/ToolCallEvent"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/LogEvent"
+    },
+    {
+      "$ref": "#/$defs/ProgressEvent"
+    },
+    {
+      "$ref": "#/$defs/MetricEvent"
+    },
+    {
+      "$ref": "#/$defs/ArtifactEvent"
+    },
+    {
+      "$ref": "#/$defs/StateChangedEvent"
+    },
+    {
+      "$ref": "#/$defs/AttemptStartedEvent"
+    },
+    {
+      "$ref": "#/$defs/AttemptFinishedEvent"
+    },
+    {
+      "$ref": "#/$defs/LlmCallEvent"
+    },
+    {
+      "$ref": "#/$defs/ToolCallEvent"
+    },
+    {
+      "$ref": "#/$defs/InputRequestedEvent"
+    },
+    {
+      "$ref": "#/$defs/InputAnsweredEvent"
+    },
+    {
+      "$ref": "#/$defs/InputExpiredEvent"
+    },
+    {
+      "$ref": "#/$defs/InputCancelledEvent"
+    },
+    {
+      "$ref": "#/$defs/ChildRunStartedEvent"
+    },
+    {
+      "$ref": "#/$defs/ChildRunFinishedEvent"
+    }
+  ]
+}
