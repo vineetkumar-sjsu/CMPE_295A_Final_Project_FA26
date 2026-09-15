@@ -1,4 +1,552 @@
 {
+  "components": {
+    "schemas": {
+      "BudgetResponse": {
+        "properties": {
+          "budget_micros": {
+            "title": "Budget Micros",
+            "type": "integer"
+          },
+          "month": {
+            "pattern": "^\\d{4}-\\d{2}$",
+            "title": "Month",
+            "type": "string"
+          },
+          "spent_micros": {
+            "title": "Spent Micros",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "spent_micros",
+          "budget_micros"
+        ],
+        "title": "BudgetResponse",
+        "type": "object"
+      },
+      "ChatMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "system",
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "ChatMessage",
+        "type": "object"
+      },
+      "ChatMetadata": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "tenant_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant Id"
+          }
+        },
+        "title": "ChatMetadata",
+        "type": "object"
+      },
+      "ChatRequest": {
+        "additionalProperties": false,
+        "description": "`POST /internal/v1/chat`.",
+        "properties": {
+          "max_tokens": {
+            "default": 1024,
+            "maximum": 8192.0,
+            "minimum": 1.0,
+            "title": "Max Tokens",
+            "type": "integer"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            },
+            "minItems": 1,
+            "title": "Messages",
+            "type": "array"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ChatMetadata"
+          },
+          "profile": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Profile",
+            "type": "string"
+          },
+          "response_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Schema"
+          },
+          "temperature": {
+            "default": 0.2,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Temperature",
+            "type": "number"
+          }
+        },
+        "required": [
+          "profile",
+          "messages"
+        ],
+        "title": "ChatRequest",
+        "type": "object"
+      },
+      "ChatResponse": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "cost_micros": {
+            "title": "Cost Micros",
+            "type": "integer"
+          },
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "parsed": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parsed"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/Usage"
+          }
+        },
+        "required": [
+          "content",
+          "model",
+          "provider",
+          "usage",
+          "cost_micros",
+          "latency_ms"
+        ],
+        "title": "ChatResponse",
+        "type": "object"
+      },
+      "EmbedRequest": {
+        "additionalProperties": false,
+        "description": "`POST /internal/v1/embed`: 1-64 texts, each \u2264 8000 chars.",
+        "properties": {
+          "texts": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Texts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "texts"
+        ],
+        "title": "EmbedRequest",
+        "type": "object"
+      },
+      "EmbedResponse": {
+        "properties": {
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "vectors": {
+            "description": "L2-normalised, 384 floats each",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Vectors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "vectors",
+          "model"
+        ],
+        "title": "EmbedResponse",
+        "type": "object"
+      },
+      "EvidenceCondition": {
+        "additionalProperties": false,
+        "properties": {
+          "contains": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Contains",
+            "type": "array"
+          }
+        },
+        "required": [
+          "contains"
+        ],
+        "title": "EvidenceCondition",
+        "type": "object"
+      },
+      "EvidenceOverride": {
+        "additionalProperties": false,
+        "properties": {
+          "set": {
+            "additionalProperties": true,
+            "title": "Set",
+            "type": "object"
+          },
+          "when": {
+            "$ref": "#/components/schemas/EvidenceCondition"
+          }
+        },
+        "required": [
+          "when",
+          "set"
+        ],
+        "title": "EvidenceOverride",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "LlmRule": {
+        "additionalProperties": false,
+        "properties": {
+          "match": {
+            "$ref": "#/components/schemas/RuleMatch"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "respond": {
+            "$ref": "#/components/schemas/RuleResponse"
+          }
+        },
+        "required": [
+          "name",
+          "respond"
+        ],
+        "title": "LlmRule",
+        "type": "object"
+      },
+      "MockRulesPut": {
+        "additionalProperties": false,
+        "description": "`PUT /internal/v1/mock-rules/runs/{run_id}` \u2192 `204`.",
+        "properties": {
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/LlmRule"
+            },
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "title": "MockRulesPut",
+        "type": "object"
+      },
+      "PerEvidence": {
+        "additionalProperties": false,
+        "description": "One `item` per evidence block found, with `{ref}` substituted; placed at `array_field`.",
+        "properties": {
+          "array_field": {
+            "minLength": 1,
+            "title": "Array Field",
+            "type": "string"
+          },
+          "item": {
+            "additionalProperties": true,
+            "title": "Item",
+            "type": "object"
+          },
+          "overrides": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceOverride"
+            },
+            "title": "Overrides",
+            "type": "array"
+          }
+        },
+        "required": [
+          "array_field",
+          "item"
+        ],
+        "title": "PerEvidence",
+        "type": "object"
+      },
+      "ProfileInfo": {
+        "properties": {
+          "input_price_micros_per_mtok": {
+            "title": "Input Price Micros Per Mtok",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "output_price_micros_per_mtok": {
+            "title": "Output Price Micros Per Mtok",
+            "type": "integer"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "provider",
+          "model",
+          "input_price_micros_per_mtok",
+          "output_price_micros_per_mtok"
+        ],
+        "title": "ProfileInfo",
+        "type": "object"
+      },
+      "ProfilesResponse": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/ProviderMode"
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileInfo"
+            },
+            "title": "Profiles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "profiles"
+        ],
+        "title": "ProfilesResponse",
+        "type": "object"
+      },
+      "ProviderMode": {
+        "enum": [
+          "mock",
+          "real"
+        ],
+        "title": "ProviderMode",
+        "type": "string"
+      },
+      "RuleMatch": {
+        "additionalProperties": false,
+        "description": "All given conditions must hold. An empty match always matches.",
+        "properties": {
+          "contains": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Contains",
+            "type": "array"
+          },
+          "last_user_only": {
+            "default": false,
+            "title": "Last User Only",
+            "type": "boolean"
+          },
+          "regex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regex"
+          },
+          "schema_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema Title"
+          }
+        },
+        "title": "RuleMatch",
+        "type": "object"
+      },
+      "RuleResponse": {
+        "additionalProperties": false,
+        "description": "Exactly one of `json`, `text` or `per_evidence`.",
+        "properties": {
+          "json": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Json"
+          },
+          "per_evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PerEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "title": "RuleResponse",
+        "type": "object"
+      },
+      "Usage": {
+        "properties": {
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "input_tokens",
+          "output_tokens"
+        ],
+        "title": "Usage",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
   "info": {
     "title": "llm-gateway",
     "version": "0.1.0"
@@ -27,6 +575,287 @@
         "summary": "Healthz",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/internal/v1/budget": {
+      "get": {
+        "operationId": "budget_internal_v1_budget_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Budget",
+        "tags": [
+          "budget"
+        ]
+      }
+    },
+    "/internal/v1/chat": {
+      "post": {
+        "description": "Chat completion with optional JSON-schema structured output (one repair attempt).",
+        "operationId": "chat_internal_v1_chat_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Chat",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/internal/v1/embed": {
+      "post": {
+        "description": "384-dimensional L2-normalised embeddings.",
+        "operationId": "embed_internal_v1_embed_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmbedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Embed",
+        "tags": [
+          "embeddings"
+        ]
+      }
+    },
+    "/internal/v1/mock-rules/runs/{run_id}": {
+      "put": {
+        "description": "Per-run mock rules (certification/evaluation trials; mock mode only).",
+        "operationId": "put_run_mock_rules_internal_v1_mock_rules_runs__run_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MockRulesPut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Run Mock Rules",
+        "tags": [
+          "mock"
+        ]
+      }
+    },
+    "/internal/v1/profiles": {
+      "get": {
+        "operationId": "profiles_internal_v1_profiles_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Profiles",
+        "tags": [
+          "profiles"
         ]
       }
     },
