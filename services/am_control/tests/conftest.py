@@ -182,7 +182,10 @@ def make_bundle(
     module = entry or manifest.get("entrypoint_module", "echo")
     files = {
         "agent.yaml": yaml.safe_dump(manifest).encode(),
-        "pyproject.toml": b'[project]\nname="x"\nversion="0.1.0"\n',
+        "pyproject.toml": (
+            b'[project]\nname="x"\nversion="0.1.0"\n'
+            b'[build-system]\nrequires = ["hatchling"]\nbuild-backend = "hatchling.build"\n'
+        ),
         f"src/{module}/__init__.py": b"",
         f"src/{module}/__main__.py": b"print('hi')\n",
     }
