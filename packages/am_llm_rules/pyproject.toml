@@ -6,6 +6,7 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "am-contracts",
     "jsonschema>=4.26,<5",
+    "pyyaml>=6.0.4,<7",
 ]
 
 [build-system]
