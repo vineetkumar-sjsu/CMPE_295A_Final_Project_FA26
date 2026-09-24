@@ -1,0 +1,13 @@
+# LLM profiles and prices (docs/plan/06 §2.2). Owner: NG.
+# Prices are micro-dollars per 1M tokens. Fill them from the providers' pricing pages
+# before running with AM_LLM_PROVIDER_MODE=real; mock is always free.
+profiles:
+  fast:  {provider: anthropic, model: claude-haiku-5-5}
+  smart: {provider: anthropic, model: claude-sonnet-5-5}
+  local: {provider: ollama,    model: "llama3.1:8b"}
+  mock:  {provider: mock,      model: mock-1}
+prices:
+  claude-haiku-5-5:  {input: 0, output: 0}
+  claude-sonnet-5-5: {input: 0, output: 0}
+  "llama3.1:8b":     {input: 0, output: 0}
+  mock-1:            {input: 0, output: 0}

@@ -1,0 +1,3 @@
+# Global mock-LLM rules (docs/plan/06 §2.5), used when AM_LLM_PROVIDER_MODE=mock.
+# Format: {rules: [LlmRule]} (am_contracts.llm.LlmRule). Reference-agent rules are added in P1-NG-08.
+rules: []
