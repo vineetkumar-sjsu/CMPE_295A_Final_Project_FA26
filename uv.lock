@@ -478,7 +478,9 @@ source = { editable = "services/am_runtime" }
 dependencies = [
     { name = "am-common" },
     { name = "am-contracts" },
+    { name = "am-manifest" },
     { name = "docker" },
+    { name = "httpx" },
     { name = "kubernetes" },
 ]
 
@@ -486,7 +488,9 @@ dependencies = [
 requires-dist = [
     { name = "am-common", editable = "packages/am_common" },
     { name = "am-contracts", editable = "packages/am_contracts" },
+    { name = "am-manifest", editable = "packages/am_manifest" },
     { name = "docker", specifier = ">=7.2,<8" },
+    { name = "httpx", specifier = ">=0.29,<0.30" },
     { name = "kubernetes", specifier = ">=37,<38" },
 ]
 
