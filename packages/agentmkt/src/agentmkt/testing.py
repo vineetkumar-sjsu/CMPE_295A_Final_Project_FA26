@@ -1,4 +1,8 @@
-"""An in-memory fake broker (httpx.MockTransport) and a virtual clock for SDK tests."""
+"""Test helpers: an in-memory fake broker (httpx.MockTransport) and a virtual clock.
+
+Use them to unit-test an agent without a platform: give `Agent.transport` a
+`FakeBroker().transport()` and call `await agent.lifecycle(env)`.
+"""
 
 import base64
 import json

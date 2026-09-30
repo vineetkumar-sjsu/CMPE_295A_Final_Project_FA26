@@ -10,9 +10,8 @@ from am_contracts.runtime import ContainerCreate
 from am_runtime.app import create_app
 from am_runtime.containers import ContainerService, container_spec, status_from_inspect
 from am_runtime.settings import Settings
+from am_runtime.testing import FakeDockerOps
 from fastapi.testclient import TestClient
-
-from .fakes import FakeDockerOps
 
 TOKEN = "t" * 40
 AUTH = {"Authorization": f"Bearer {TOKEN}"}

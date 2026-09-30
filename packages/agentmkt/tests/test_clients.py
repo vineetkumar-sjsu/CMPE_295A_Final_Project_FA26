@@ -28,11 +28,10 @@ from agentmkt.clients import (
 )
 from agentmkt.models import choices_schema
 from agentmkt.redact import redact_text, redact_value
+from agentmkt.testing import FakeBroker, VirtualClock, error
 from agentmkt.transport import BrokerClient
 from agentmkt.untrusted import GUARD_INSTRUCTIONS, evidence, new_boundary
 from pydantic import BaseModel, ValidationError
-
-from .fakes import FakeBroker, VirtualClock, error
 
 
 def broker(fb: FakeBroker) -> BrokerClient:
