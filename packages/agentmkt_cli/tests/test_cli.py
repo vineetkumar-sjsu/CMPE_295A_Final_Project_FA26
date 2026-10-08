@@ -430,6 +430,7 @@ def install_fake_runner(
         return outcomes
 
     module.run_project = run_project  # type: ignore[attr-defined]
+    module.ProjectError = type("ProjectError", (Exception,), {})  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "agentmkt_testkit.runner", module)
 
 
@@ -480,3 +481,25 @@ def test_version_and_usage_errors() -> None:
     assert run("--version").exit_code == 0
     assert run("no-such-command").exit_code == 2
     assert run("validate", "--phase", "9").exit_code == 2
+
+
+def test_test_command_on_a_real_template(tmp_path: Path) -> None:
+    """Acceptance (P1-NG-05): init + validate + test pass with no edits, for both templates."""
+    for template in ("basic", "helpdesk"):
+        project = tmp_path / template
+        runner = CliRunner()
+        assert (
+            runner.invoke(
+                cli, ["init", f"my-{template}", "--template", template, "--dir", str(project)]
+            ).exit_code
+            == 0
+        )
+        assert runner.invoke(cli, ["validate", str(project)]).exit_code == 0
+        result = runner.invoke(cli, ["test", str(project)])
+        assert result.exit_code == 0, result.output
+        assert "PASS default" in result.output
+
+
+def test_test_command_reports_project_errors(tmp_path: Path) -> None:
+    result = CliRunner().invoke(cli, ["test", str(tmp_path)])
+    assert result.exit_code == 1 and "agent.yaml" in result.output
