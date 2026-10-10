@@ -34,6 +34,8 @@ from agentmkt.transport import BrokerClient
 
 ENV_KEYS = ("PLATFORM_BROKER_URL", "PLATFORM_RUN_TOKEN", "PLATFORM_RUN_ID", "PLATFORM_ATTEMPT")
 DEFAULT_HEARTBEAT_S = 10.0
+#: name of the heartbeat task (test fixtures such as `echo` cancel it to simulate a hang)
+HEARTBEAT_TASK_NAME = "agentmkt-heartbeat"
 EXIT_OK, EXIT_FAILED, EXIT_PLATFORM = 0, 1, 2
 
 RunFn = Callable[["RunContext"], Coroutine[Any, Any, BaseModel | dict[str, Any]]]
@@ -217,7 +219,9 @@ class Agent:
         loop = asyncio.get_running_loop()
         with contextlib.suppress(NotImplementedError, RuntimeError):
             loop.add_signal_handler(signal.SIGTERM, task.cancel)
-        heartbeat = asyncio.create_task(self._heartbeat(broker, task, interval))
+        heartbeat = asyncio.create_task(
+            self._heartbeat(broker, task, interval), name=HEARTBEAT_TASK_NAME
+        )
         flusher = asyncio.create_task(ctx.events.run_flusher())
         try:
             value = await task

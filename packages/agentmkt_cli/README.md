@@ -60,3 +60,5 @@ Global options: `--api-url URL`, `--json`. Exit codes: 0 success, 1 failure, 2 u
   `response_model` inside evidence markers, asks one approval keyed by a hash of the drafts,
   and replies through `actions.once` with idempotency keys. Both use phase 1 tools only.
 - `main.sleep` is a test seam for the polling delay.
+- `login` reads the password from `AGENTMKT_PASSWORD` when set (non-interactive use in CI and
+  the e2e tests); otherwise it prompts without echo.
