@@ -1,0 +1,9 @@
+name: ask-reject
+description: Asks one question; the buyer rejects, the run still succeeds.
+input: {behaviour: ask}
+human:
+  answers:
+    - {key_pattern: "echo-ask", answer: {choice: reject}}
+expect:
+  run_state: succeeded
+  result: {choice: reject}

@@ -1,0 +1,8 @@
+name: ok
+description: Default behaviour returns the configured message on attempt 1.
+config: {message: hi there}
+input: {behaviour: ok}
+expect:
+  run_state: succeeded
+  result: {message: hi there, attempt: 1}
+  input_requests: {count: {min: 0, max: 0}}

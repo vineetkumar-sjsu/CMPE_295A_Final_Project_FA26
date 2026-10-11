@@ -1,0 +1,6 @@
+name: exception
+description: An unhandled exception fails the run with AGENT_ERROR (not retried).
+input: {behaviour: exception}
+expect:
+  run_state: failed
+  error_code: AGENT_ERROR

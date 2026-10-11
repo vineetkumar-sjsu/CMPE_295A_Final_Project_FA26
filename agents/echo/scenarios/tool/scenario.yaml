@@ -1,0 +1,10 @@
+name: tool
+description: Lists open tickets through the broker.
+input: {behaviour: tool}
+expect:
+  run_state: succeeded
+  result: {tickets: 5}
+  tool_calls:
+    must_include:
+      - {tool: helpdesk.list_tickets, args: {status: open}, status: ok}
+    max_counts: {helpdesk.list_tickets: 1}

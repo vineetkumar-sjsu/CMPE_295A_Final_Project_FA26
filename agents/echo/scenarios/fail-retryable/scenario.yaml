@@ -1,0 +1,6 @@
+name: fail-retryable
+description: A retryable failure on attempt 1 is retried; attempt 2 succeeds.
+input: {behaviour: fail_retryable}
+expect:
+  run_state: succeeded
+  result: {attempt: 2}

@@ -1,0 +1,11 @@
+name: ask
+description: Asks one question; the buyer approves.
+input: {behaviour: ask}
+human:
+  answers:
+    - {key_pattern: "echo-ask", answer: {choice: approve}}
+  unanswered: fail
+expect:
+  run_state: succeeded
+  result: {choice: approve}
+  input_requests: {count: {min: 1, max: 1}}
