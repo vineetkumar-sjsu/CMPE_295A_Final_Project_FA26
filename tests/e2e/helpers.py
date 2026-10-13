@@ -128,6 +128,44 @@ def wait_version(
     raise AssertionError(f"version {version_id} did not finish: {v}")
 
 
+_BROKER_PROBE = """
+import json, os, sys, urllib.error, urllib.request, uuid
+ids = {k: str(uuid.uuid4()) for k in ("run_id", "tenant_id", "installation_id", "agent_version_id")}
+body = {**ids, "attempt": 1, "agent_slug": "probe", "mode": "ready_to_use",
+        "capabilities": [], "ttl_s": 60}
+req = urllib.request.Request(
+    "http://localhost:8101/internal/v1/run-tokens", data=json.dumps(body).encode(), method="POST",
+    headers={"Content-Type": "application/json",
+             "Authorization": "Bearer " + os.environ.get("AM_INTERNAL_TOKEN", "")})
+try:
+    urllib.request.urlopen(req, timeout=10)
+except urllib.error.HTTPError as exc:
+    sys.exit(1 if exc.code in (404, 405, 501) else 0)
+"""
+_broker_ready: bool | None = None
+
+
+def require_broker() -> None:
+    """Skip runs that need the real broker (SP, P1-SP-04) until it can mint run tokens.
+
+    Probes `POST /internal/v1/run-tokens` inside the broker container with a valid body: an
+    implemented route answers 200 (or a validation/auth error), the scaffold 404 and contract
+    stubs 501.
+    """
+    global _broker_ready
+    if _broker_ready is None:
+        probe = subprocess.run(
+            ["docker", "compose", "exec", "-T", "broker", "python", "-c", _BROKER_PROBE],
+            cwd=ROOT,
+            capture_output=True,
+            timeout=60,
+            check=False,
+        )
+        _broker_ready = probe.returncode == 0
+    if not _broker_ready:
+        pytest.skip("the broker cannot mint run tokens yet (owner SP, P1-SP-04)")
+
+
 def require_agent(name: str) -> Path:
     path = AGENTS / name
     if not (path / "agent.yaml").exists():
