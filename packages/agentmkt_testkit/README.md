@@ -28,6 +28,11 @@ AGENTMKT_CONFORMANCE_TARGET=<module>:<factory> uv run pytest --pyargs agentmkt_t
 
 ## Implementation decisions
 
+- **Phase 2 in the FakeBroker:** connections (`RunSetup.connections`; `None` = all connected, the
+  `agentmkt test` default) gate live-backed connectors (`stripe`) in configurable mode with
+  `409 NEEDS_CONNECTION`. `ConformanceTarget.new_run` takes `mode`, `policy`, `connections` and
+  `documents`, and targets implement `expire(run, request_id)` as well as `answer`/`cancel`.
+
 - **Retries:** the runner emulates the platform: an attempt that exits without a result, or
   posts `failed` with `retryable: true`, is retried up to 3 attempts in total (new process, same
   FakeBroker state: answered questions, `actions.once` claims and idempotency keys survive).
