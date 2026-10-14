@@ -20,3 +20,13 @@ Spec: see `docs/plan/` (start with README.md).
 - `LlmRule` lives in `llm.py` (the gateway's per-run rules body) and is reused by `scenario.py`.
 - `scenario.policy` is `am_contracts.policy.Policy` (VK).
 - `progress.percent` defaults to `null` when omitted (control-api's event check also accepts that).
+
+### P2-NG-00 (Phase 2 contract additions)
+
+- `scenario.py` already carries every Phase 2 field: `policy` (the shared `Policy` model),
+  `knowledge_documents`, the `human.answers` `kind`/`tool` matchers and the sandbox `forbidden`
+  flag. No change was needed.
+- `CertificationReport` (VK, `control_public.py`) uses the `certification_reports` column names plus
+  `trials` for owners, as agreed; the certification worker consumes `agentmkt_testkit`'s
+  `evaluate_scenario` (`Evaluation.passed`, `forbidden_effect`, `failures`).
+
