@@ -31,6 +31,7 @@ from agentmkt_cli.config import (
     resolve_api_url,
     save_credentials,
 )
+from agentmkt_cli.scenario_lint import lint_project
 from agentmkt_cli.templates import TEMPLATES, write_project
 
 SLUG = re.compile(r"^[a-z][a-z0-9-]{2,62}$")
@@ -391,3 +392,37 @@ def status(obj: Ctx, slug: str) -> None:
     if not agent.get("versions"):
         lines.append("  no versions")
     obj.emit(agent, "\n".join(lines))
+
+
+# --- scenarios -------------------------------------------------------------------------
+
+
+@cli.group()
+def scenarios() -> None:
+    """Work with scenario files."""
+
+
+@scenarios.command("lint")
+@click.argument("path", type=click.Path(path_type=Path), default=Path("."))
+@click.option(
+    "--extra",
+    "extra",
+    multiple=True,
+    type=click.Path(path_type=Path),
+    help="Another directory of <name>/scenario.yaml (e.g. evaluation/scenarios/<slug>).",
+)
+@click.option("--json", "as_json", is_flag=True, help="Machine-readable output on stdout.")
+@click.pass_obj
+def scenarios_lint(obj: Ctx, path: Path, extra: tuple[Path, ...], as_json: bool) -> None:
+    """Check scenario files: schema, names, tool permissions and certification coverage."""
+    problems = lint_project(path, list(extra))
+    errors = [p for p in problems if p.severity == "error"]
+    if obj.json or as_json:
+        click.echo(json.dumps([p.as_dict() for p in problems], indent=2))
+    else:
+        for p in problems:
+            click.echo(p.line())
+        warnings = len(problems) - len(errors)
+        click.echo(f"{len(errors)} error(s), {warnings} warning(s)")
+    if errors:
+        sys.exit(1)
