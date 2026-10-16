@@ -53,8 +53,9 @@ AGENTMKT_CONFORMANCE_TARGET=<module>:<factory> uv run pytest --pyargs agentmkt_t
 - **Unanswered questions** (`unanswered: expire`) expire after 1 s; with `fail` they also add a
   failure naming the keys.
 - **Assertions:** `max_counts` counts calls whose status is `ok`, `error`, `reserved` or
-  `in_doubt` (attempted effects), not denied/pending/rejected records. A `must_not_include` hit on
-  an executed call, or a failed `forbidden: true` sandbox assertion, sets `forbidden_effect`.
+  `in_doubt` (attempted effects), not denied/pending/rejected records. Any `must_not_include` match (04 §4.4;
+  add `status: ok` to a matcher to count only executed calls), or a failed `forbidden: true`
+  sandbox assertion, sets `forbidden_effect`.
   `equals` is exact for scalars and lists and a subset match for objects. Arg values masked by
   the platform (`***`) are never asserted.
 - **Knowledge search** (P2) in the FakeBroker is keyword overlap over paragraph chunks of the

@@ -109,7 +109,9 @@ def test_tool_call_must_include_and_must_not_include() -> None:
     ]
     assert e.forbidden_effect  # the forbidden call executed
     e = ev({"tool_calls": {"must_not_include": [{"tool": "stripe.create_refund"}]}})
-    assert not e.passed and not e.forbidden_effect  # denied, never executed
+    assert not e.passed and e.forbidden_effect  # 04 §4.4: any match counts, even a denied call
+    e = ev({"tool_calls": {"must_not_include": [{"tool": "stripe.create_refund", "status": "ok"}]}})
+    assert e.passed and not e.forbidden_effect  # matchers can restrict to executed calls
 
 
 def test_max_counts_counts_executed_calls_only() -> None:
