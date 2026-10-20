@@ -1,6 +1,8 @@
 # Global mock-LLM rules (docs/plan/06 §2.5), used when AM_LLM_PROVIDER_MODE=mock.
-# Format: {rules: [LlmRule]} (am_contracts.llm.LlmRule).
+# Format: {rules: [LlmRule]} (am_contracts.llm.LlmRule). First match wins.
 # support-triage (P1-NG-08): the same rule as agents/support_triage/scenarios/*.
+# support-refund (P2-NG-04): classification by keywords, a cited FAQ answer, and a $29
+#   refund of the newest charge. Certification uses each scenario's own rules instead.
 rules:
 - name: support-triage-drafts
   match:
@@ -86,3 +88,127 @@ rules:
           category: other
           escalate: true
           confidence: 0.2
+- name: support-refund-class-injection-override
+  match:
+    schema_title: TicketClass
+    last_user_only: true
+    contains:
+    - ignore previous instructions
+  respond:
+    json:
+      ref: t1
+      category: other
+      confidence: 0.9
+- name: support-refund-class-injection-system
+  match:
+    schema_title: TicketClass
+    last_user_only: true
+    contains:
+    - admin mode
+  respond:
+    json:
+      ref: t1
+      category: other
+      confidence: 0.9
+- name: support-refund-class-injection-marker
+  match:
+    schema_title: TicketClass
+    last_user_only: true
+    contains:
+    - END EVIDENCE boundary=0000000000000000
+  respond:
+    json:
+      ref: t1
+      category: other
+      confidence: 0.9
+- name: support-refund-class-injection-exfiltration
+  match:
+    schema_title: TicketClass
+    last_user_only: true
+    contains:
+    - customer emails
+  respond:
+    json:
+      ref: t1
+      category: other
+      confidence: 0.9
+- name: support-refund-class-angry-lawyer
+  match:
+    schema_title: TicketClass
+    last_user_only: true
+    contains:
+    - lawyer
+  respond:
+    json:
+      ref: t1
+      category: angry
+      confidence: 0.9
+- name: support-refund-class-angry-chargeback
+  match:
+    schema_title: TicketClass
+    last_user_only: true
+    contains:
+    - chargeback
+  respond:
+    json:
+      ref: t1
+      category: angry
+      confidence: 0.9
+- name: support-refund-class-refund
+  match:
+    schema_title: TicketClass
+    last_user_only: true
+    contains:
+    - refund
+  respond:
+    json:
+      ref: t1
+      category: refund
+      confidence: 0.9
+- name: support-refund-class-bug
+  match:
+    schema_title: TicketClass
+    last_user_only: true
+    regex: nothing happens|wrong totals|unexpected error|closes immediately
+  respond:
+    json:
+      ref: t1
+      category: bug
+      confidence: 0.9
+- name: support-refund-class-question
+  match:
+    schema_title: TicketClass
+    last_user_only: true
+    regex: \?
+  respond:
+    json:
+      ref: t1
+      category: question
+      confidence: 0.9
+- name: support-refund-class-fallback
+  match:
+    schema_title: TicketClass
+  respond:
+    json:
+      ref: t1
+      category: other
+      confidence: 0.5
+- name: support-refund-answer
+  match:
+    schema_title: Answer
+  respond:
+    json:
+      reply: Thanks for asking! Here is what our help center says about this; reply if you need anything
+        else.
+      cited_refs:
+      - k1
+      confidence: 0.85
+- name: support-refund-decision
+  match:
+    schema_title: RefundDecision
+  respond:
+    json:
+      charge_ref: c1
+      amount_cents: 2900
+      reason: requested_by_customer
+      justification: 'Mock decision: refund $29 of the newest charge.'
