@@ -26,6 +26,7 @@ from am_contracts.runtime import (
 )
 
 from am_runtime.docker_ops import DockerConflict, DockerError, DockerNotFound, DockerOps
+from am_runtime.networks import PoolExhausted, RunNetworks, network_for_ref, network_name
 from am_runtime.settings import Settings
 
 log = structlog.get_logger()
@@ -70,8 +71,13 @@ def validate_create(body: ContainerCreate, settings: Settings) -> None:
         raise ApiError(422, "RESOURCE_LIMIT", "; ".join(problems), {"problems": problems})
 
 
-def container_spec(body: ContainerCreate, settings: Settings, now: float) -> dict[str, Any]:
-    """The full hardening contract of 06 §1.3 (P1 network row) for one agent container."""
+def container_spec(
+    body: ContainerCreate, settings: Settings, now: float, network: str | None = None
+) -> dict[str, Any]:
+    """The full hardening contract of 06 §1.3 for one agent container.
+
+    `network`: the per-run network (P2); None = the shared `AM_AGENT_NETWORK` (P1).
+    """
     memory = body.resources.memory_mb * 1024 * 1024
     return {
         "name": container_ref(body.run_id, body.attempt),
@@ -94,7 +100,7 @@ def container_spec(body: ContainerCreate, settings: Settings, now: float) -> dic
             "mem_limit": memory,
             "memswap_limit": memory,
             "pids_limit": body.resources.pids,
-            "network_mode": settings.agent_network,
+            "network_mode": network or settings.agent_network,
             "ipc_mode": "private",
             "init": True,
             "restart_policy": {"Name": "no"},
@@ -142,6 +148,9 @@ class ContainerService:
         self.settings = settings
         self.ops = ops
         self._stops: set[asyncio.Task[None]] = set()
+        self.networks = RunNetworks(
+            ops, pool=settings.run_net_pool, broker_container=settings.broker_container
+        )
 
     async def create(self, body: ContainerCreate) -> tuple[ContainerCreated, bool]:
         """Returns (response, created). Idempotent by container name."""
@@ -161,12 +170,33 @@ class ContainerService:
         except (DockerNotFound, DockerError) as exc:
             raise ApiError(422, "IMAGE_NOT_FOUND", f"cannot pull {body.image_ref}: {exc}") from exc
 
-        spec = container_spec(body, self.settings, time.time())
+        network = None
+        if self.settings.per_run_networks:
+            network = network_name(body.run_id, body.attempt)
+            try:
+                await asyncio.to_thread(self.networks.ensure, network)
+            except PoolExhausted as exc:
+                raise ApiError(500, "RUNTIME_ERROR", str(exc)) from exc
+            except DockerNotFound as exc:
+                await self._drop_network(network)
+                raise ApiError(
+                    500,
+                    "RUNTIME_ERROR",
+                    f"cannot attach the broker container {self.settings.broker_container!r} "
+                    f"to {network}: {exc}",
+                ) from exc
+            except DockerError as exc:
+                await self._drop_network(network)
+                raise ApiError(500, "RUNTIME_ERROR", f"network setup failed: {exc}") from exc
+
+        spec = container_spec(body, self.settings, time.time(), network)
         try:
             await asyncio.to_thread(self.ops.create_container, spec)
         except DockerConflict:
             return ContainerCreated(container_ref=ref, created=False), False
         except (DockerNotFound, DockerError) as exc:
+            if network:
+                await self._drop_network(network)
             raise ApiError(500, "RUNTIME_ERROR", f"create failed: {exc}") from exc
         try:
             await asyncio.to_thread(self.ops.start, ref)
@@ -176,6 +206,8 @@ class ContainerService:
                 await asyncio.to_thread(self.ops.remove_container, ref)
             except (DockerNotFound, DockerError):
                 pass
+            if network:
+                await self._drop_network(network)
             raise ApiError(500, "RUNTIME_ERROR", f"start failed: {exc}") from exc
         log.info("container.started", container_ref=ref, run_id=str(body.run_id))
         return ContainerCreated(container_ref=ref, created=True), True
@@ -214,13 +246,27 @@ class ContainerService:
         self._stops.add(task)
         task.add_done_callback(self._stops.discard)
 
+    async def _drop_network(self, name: str) -> bool:
+        try:
+            return await asyncio.to_thread(self.networks.remove, name)
+        except DockerError as exc:
+            log.warning("network.remove_failed", network=name, error=str(exc))
+            return False
+
     async def delete(self, ref: str) -> None:
+        """Force-remove the container and its per-run network (P2). Missing = success."""
         try:
             await asyncio.to_thread(self.ops.remove_container, ref)
         except DockerNotFound:
-            return
+            pass
         except DockerError as exc:
             raise ApiError(500, "RUNTIME_ERROR", f"docker error: {exc}") from exc
+        network = network_for_ref(ref)
+        if network is not None:
+            try:
+                await asyncio.to_thread(self.networks.remove, network)
+            except DockerError as exc:
+                raise ApiError(500, "RUNTIME_ERROR", f"network removal failed: {exc}") from exc
 
     async def capacity(self) -> Capacity:
         try:
@@ -241,7 +287,7 @@ class ContainerService:
 
     async def collect_garbage(self, now: float | None = None) -> dict[str, int]:
         """Remove run containers exited > 10 min ago, kill ones past their deadline, and remove
-        orphaned per-run networks (P2). Returns counters for logging and tests."""
+        orphaned per-run networks (P2: no agent attached, older than 2 min). Returns counters."""
         now = time.time() if now is None else now
         counts = {"removed": 0, "killed": 0, "networks_removed": 0}
         items = await asyncio.to_thread(
@@ -267,13 +313,9 @@ class ContainerService:
                         counts["killed"] += 1
             except DockerNotFound:
                 continue
-        for net in await asyncio.to_thread(self.ops.list_networks, f"{LABEL_KIND}=run-net"):
-            if not net.get("Containers"):
-                try:
-                    await asyncio.to_thread(self.ops.remove_network, str(net.get("Name")))
-                    counts["networks_removed"] += 1
-                except (DockerNotFound, DockerError):
-                    continue
+        for name in await asyncio.to_thread(self.networks.orphans, now):
+            if await self._drop_network(name):
+                counts["networks_removed"] += 1
         return counts
 
 
