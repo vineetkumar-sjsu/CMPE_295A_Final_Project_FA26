@@ -21,6 +21,7 @@ from uuid import uuid4
 import httpx
 import pytest
 from am_runtime.app import create_app
+from am_runtime.networks import network_name
 from am_runtime.settings import Settings
 from fastapi.testclient import TestClient
 
@@ -34,7 +35,8 @@ PYTHON = (
 )
 REGISTRY = "registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c"
 TOKEN = "t" * 40
-TEST_RUN_PREFIX = "00000000-0000-4000-8000-"
+#: run ids used by these tests (random, so their per-run network names never collide)
+TEST_RUN_IDS: set[str] = set()
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -163,13 +165,21 @@ def denv(tmp_path_factory: pytest.TempPathFactory) -> Iterator[DockerEnv]:
             registry_prefix=prefix,
             registry_url=registry,
             gc_interval_s=3600,
+            broker_container=names["broker"],  # per-run networks (P2 default) attach it
         )
         yield DockerEnv(api, settings, probe_ref, registry, prefix, suffix)
     finally:
-        # run containers of these tests use run ids starting with TEST_RUN_PREFIX
         for c in api.containers(all=True, filters={"label": "io.agentmkt.kind=run"}):
-            if (c.get("Labels") or {}).get("io.agentmkt.run-id", "").startswith(TEST_RUN_PREFIX):
+            if (c.get("Labels") or {}).get("io.agentmkt.run-id", "") in TEST_RUN_IDS:
                 api.remove_container(c["Id"], force=True)
+        for rid in TEST_RUN_IDS:
+            name = network_name(rid, 1)
+            try:
+                for member in api.inspect_network(name).get("Containers") or {}:
+                    api.disconnect_container_from_network(member, name, force=True)
+                api.remove_network(name)
+            except docker.errors.NotFound:
+                pass
         for cid in created:
             try:
                 api.remove_container(cid, force=True)
@@ -193,7 +203,8 @@ def client(denv: DockerEnv) -> Iterator[TestClient]:
 
 
 def run_body(denv: DockerEnv, mode: str, **over: Any) -> dict[str, Any]:
-    run_id = f"{TEST_RUN_PREFIX}{secrets.token_hex(6)}"
+    run_id = str(uuid4())
+    TEST_RUN_IDS.add(run_id)
     body: dict[str, Any] = {
         "run_id": run_id,
         "attempt": 1,
@@ -323,6 +334,85 @@ def test_5_idempotent_create_stop_delete(client: TestClient, denv: DockerEnv) ->
     assert wait_exit(client, ref, timeout=30)["state"] == "exited"
     assert client.delete(f"/internal/v1/containers/{ref}", headers=AUTH).status_code == 204
     assert client.get(f"/internal/v1/containers/{ref}", headers=AUTH).json()["state"] == "missing"
+
+
+def _ip(denv: DockerEnv, ref: str) -> str:
+    end = time.monotonic() + 30
+    while time.monotonic() < end:
+        nets = denv.api.inspect_container(ref)["NetworkSettings"]["Networks"]
+        ips = [n.get("IPAddress") for n in nets.values() if n.get("IPAddress")]
+        if ips:
+            return str(ips[0])
+        time.sleep(0.3)
+    raise AssertionError(f"{ref} has no IP address")
+
+
+def _peer_check(client: TestClient, denv: DockerEnv) -> tuple[dict[str, Any], str, str]:
+    """Start a listening agent, then a second agent that tries to reach it."""
+    target = start(client, run_body(denv, "serve"))
+    address = _ip(denv, target)
+    time.sleep(1.5)  # the server binds
+    probe = start(client, run_body(denv, f"peer:{address}"))
+    wait_exit(client, probe)
+    line = next(x for x in logs(client, probe) if x.startswith("PEER "))
+    return json.loads(line.removeprefix("PEER ")), target, probe
+
+
+def test_3_p2_agents_cannot_reach_each_other(client: TestClient, denv: DockerEnv) -> None:
+    assert denv.settings.per_run_networks is True
+    result, target, probe = _peer_check(client, denv)
+    try:
+        assert result == {"peer": False, "broker": 200}
+        # each agent sits alone (with the broker) on its own internal /28
+        for ref in (target, probe):
+            nets = denv.api.inspect_container(ref)["NetworkSettings"]["Networks"]
+            own = network_name(ref.removeprefix("am-run-")[:-2], 1)
+            assert list(nets) == [own]
+            info = denv.api.inspect_network(own)
+            assert info["Internal"] is True
+            assert info["Labels"] == {"io.agentmkt.kind": "run-net"}
+            assert info["IPAM"]["Config"][0]["Subnet"].endswith("/28")
+            members = {c["Name"] for c in info["Containers"].values()}
+            # an exited agent is no longer an endpoint; nobody else ever joins
+            assert denv.settings.broker_container in members
+            assert members <= {ref, denv.settings.broker_container}
+    finally:
+        for ref in (target, probe):
+            cleanup(client, ref)
+    for ref in (target, probe):  # DELETE removes the per-run network too
+        with pytest.raises(docker.errors.NotFound):
+            denv.api.inspect_network(network_name(ref.removeprefix("am-run-")[:-2], 1))
+
+
+def test_3_shared_network_control_shows_the_check_works(denv: DockerEnv) -> None:
+    """Positive control: on the P1 shared network two agents CAN reach each other."""
+    settings = denv.settings.model_copy(update={"per_run_networks": False})
+    with TestClient(create_app(settings)) as shared:
+        result, target, probe = _peer_check(shared, denv)
+        try:
+            assert result == {"peer": True, "broker": 200}
+        finally:
+            for ref in (target, probe):
+                cleanup(shared, ref)
+
+
+def test_7_oci_runtime(client: TestClient, denv: DockerEnv) -> None:
+    """With AM_OCI_RUNTIME=runsc the container runs under gVisor (make verify-sandbox in CI)."""
+    runtime = denv.settings.oci_runtime
+    cap = client.get("/internal/v1/capacity", headers=AUTH).json()
+    assert cap["oci_runtime"] == runtime and cap["per_run_networks"] is True
+    if runtime != "runsc":
+        pytest.skip("gVisor assertions need AM_OCI_RUNTIME=runsc")
+    ref = start(client, run_body(denv, "probe"))
+    try:
+        assert wait_exit(client, ref)["exit_code"] == 0
+        assert denv.api.inspect_container(ref)["HostConfig"]["Runtime"] == "runsc"
+        line = next(x for x in logs(client, ref) if x.startswith("PROBE "))
+        dmesg = json.loads(line.removeprefix("PROBE "))["dmesg"]
+        if dmesg:  # the slim image may not ship dmesg; the runtime check above is decisive
+            assert "gvisor" in dmesg.lower()
+    finally:
+        cleanup(client, ref)
 
 
 def test_6_env_and_image_rejections(client: TestClient, denv: DockerEnv) -> None:
