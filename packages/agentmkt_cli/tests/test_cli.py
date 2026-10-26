@@ -447,6 +447,7 @@ def test_test_command_all_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
         "llm": "mock",
         "gateway_url": None,
         "timeout_s": 120.0,
+        "extra_dirs": (),
     }
 
 
@@ -466,6 +467,7 @@ def test_test_command_failure_and_live(tmp_path: Path, monkeypatch: pytest.Monke
         "llm": "live",
         "gateway_url": "http://localhost:8300",
         "timeout_s": 30.0,
+        "extra_dirs": (),
     }
     data = json.loads(run("--json", "test", str(tmp_path)).stdout)
     assert data[0]["name"] == "bad" and data[0]["passed"] is False
