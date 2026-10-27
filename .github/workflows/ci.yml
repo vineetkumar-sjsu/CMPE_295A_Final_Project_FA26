@@ -69,16 +69,15 @@ jobs:
       GVISOR_RELEASE: "20261123.2"  # docs/plan/02 §4.1: release-20261123.2
     steps:
       - uses: actions/checkout@v7
-      - name: Install gVisor (runsc) from the pinned apt release
+      - name: Install gVisor (runsc) from the pinned release archive
         run: |
-          curl -fsSL https://gvisor.dev/archive.key \
-            | sudo gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
-          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases ${GVISOR_RELEASE} main" \
-            | sudo tee /etc/apt/sources.list.d/gvisor.list
-          sudo apt-get update
-          sudo apt-get install -y runsc
+          set -eu
+          url="https://storage.googleapis.com/gvisor/releases/release/${GVISOR_RELEASE}/$(uname -m)"
+          curl -fsSLO "${url}/gvisor.tar.bz2"
+          curl -fsSLO "${url}/gvisor.tar.bz2.sha512"
+          sha512sum -c gvisor.tar.bz2.sha512
+          sudo tar -xjf gvisor.tar.bz2 -C /usr/local/bin
           runsc --version
-          runsc --version | grep -q "release-${GVISOR_RELEASE}"
       - name: Register runsc with Docker
         run: |
           sudo runsc install
