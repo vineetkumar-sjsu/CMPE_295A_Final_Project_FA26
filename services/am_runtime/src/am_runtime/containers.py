@@ -72,11 +72,17 @@ def validate_create(body: ContainerCreate, settings: Settings) -> None:
 
 
 def container_spec(
-    body: ContainerCreate, settings: Settings, now: float, network: str | None = None
+    body: ContainerCreate,
+    settings: Settings,
+    now: float,
+    network: str | None = None,
+    broker_ip: str | None = None,
 ) -> dict[str, Any]:
     """The full hardening contract of 06 §1.3 for one agent container.
 
     `network`: the per-run network (P2); None = the shared `AM_AGENT_NETWORK` (P1).
+    `broker_ip`: the broker's address on that network, pinned as the host `broker` so the name
+    resolves without Docker's embedded DNS (which gVisor's netstack cannot reach).
     """
     memory = body.resources.memory_mb * 1024 * 1024
     return {
@@ -105,6 +111,7 @@ def container_spec(
             "init": True,
             "restart_policy": {"Name": "no"},
             "runtime": settings.oci_runtime,
+            "extra_hosts": {"broker": broker_ip} if broker_ip else None,
             "log_config": {"Type": "json-file", "Config": {"max-size": "10m", "max-file": "2"}},
         },
     }
@@ -152,6 +159,16 @@ class ContainerService:
             ops, pool=settings.run_net_pool, broker_container=settings.broker_container
         )
 
+    def _broker_ip(self, network: str) -> str | None:
+        """The broker container's IPv4 address on `network`, if it is attached there."""
+        try:
+            attrs = self.ops.inspect_container(self.settings.broker_container)
+        except (DockerNotFound, DockerError):
+            return None
+        nets = (attrs.get("NetworkSettings") or {}).get("Networks") or {}
+        ip = (nets.get(network) or {}).get("IPAddress")
+        return str(ip) if ip else None
+
     async def create(self, body: ContainerCreate) -> tuple[ContainerCreated, bool]:
         """Returns (response, created). Idempotent by container name."""
         validate_create(body, self.settings)
@@ -189,7 +206,8 @@ class ContainerService:
                 await self._drop_network(network)
                 raise ApiError(500, "RUNTIME_ERROR", f"network setup failed: {exc}") from exc
 
-        spec = container_spec(body, self.settings, time.time(), network)
+        broker_ip = await asyncio.to_thread(self._broker_ip, network or self.settings.agent_network)
+        spec = container_spec(body, self.settings, time.time(), network, broker_ip)
         try:
             await asyncio.to_thread(self.ops.create_container, spec)
         except DockerConflict:
