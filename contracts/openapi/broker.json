@@ -47,33 +47,6 @@
         "title": "ActionsClaimResponse",
         "type": "object"
       },
-      "ActionsCompleteRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "force": {
-            "default": false,
-            "title": "Force",
-            "type": "boolean"
-          },
-          "key": {
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Key",
-            "type": "string"
-          },
-          "result": {
-            "additionalProperties": true,
-            "title": "Result",
-            "type": "object"
-          }
-        },
-        "required": [
-          "key",
-          "result"
-        ],
-        "title": "ActionsCompleteRequest",
-        "type": "object"
-      },
       "ActionsCompleteResponse": {
         "properties": {
           "status": {
@@ -86,45 +59,6 @@
           "status"
         ],
         "title": "ActionsCompleteResponse",
-        "type": "object"
-      },
-      "AgentEventIn": {
-        "additionalProperties": false,
-        "properties": {
-          "client_event_id": {
-            "maxLength": 64,
-            "minLength": 1,
-            "title": "Client Event Id",
-            "type": "string"
-          },
-          "occurred_at": {
-            "format": "date-time",
-            "title": "Occurred At",
-            "type": "string"
-          },
-          "payload": {
-            "additionalProperties": true,
-            "title": "Payload",
-            "type": "object"
-          },
-          "type": {
-            "enum": [
-              "log",
-              "progress",
-              "metric",
-              "artifact"
-            ],
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "client_event_id",
-          "type",
-          "occurred_at",
-          "payload"
-        ],
-        "title": "AgentEventIn",
         "type": "object"
       },
       "AgentsRunStatusResponse": {
@@ -369,25 +303,6 @@
           "message"
         ],
         "title": "EventRejection",
-        "type": "object"
-      },
-      "EventsRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "events": {
-            "items": {
-              "$ref": "#/components/schemas/AgentEventIn"
-            },
-            "maxItems": 200,
-            "minItems": 1,
-            "title": "Events",
-            "type": "array"
-          }
-        },
-        "required": [
-          "events"
-        ],
-        "title": "EventsRequest",
         "type": "object"
       },
       "EventsResponse": {
@@ -1126,6 +1041,84 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "_ActionsCompleteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "force": {
+            "default": false,
+            "title": "Force",
+            "type": "boolean"
+          },
+          "key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "_ActionsCompleteRequest",
+        "type": "object"
+      },
+      "_AgentEventIn": {
+        "additionalProperties": false,
+        "properties": {
+          "client_event_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Client Event Id",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "type": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_event_id",
+          "type",
+          "occurred_at",
+          "payload"
+        ],
+        "title": "_AgentEventIn",
+        "type": "object"
+      },
+      "_EventsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/_AgentEventIn"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Events",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "title": "_EventsRequest",
+        "type": "object"
       }
     }
   },
@@ -1263,7 +1256,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ActionsCompleteRequest"
+                "$ref": "#/components/schemas/_ActionsCompleteRequest"
               }
             }
           },
@@ -1399,7 +1392,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EventsRequest"
+                "$ref": "#/components/schemas/_EventsRequest"
               }
             }
           },
@@ -1497,7 +1490,7 @@
     },
     "/sdk/v1/human/requests": {
       "post": {
-        "operationId": "create_human_request_sdk_v1_human_requests_post",
+        "operationId": "human_create_sdk_v1_human_requests_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1530,7 +1523,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Create Human Request",
+        "summary": "Human Create",
         "tags": [
           "sdk"
         ]
@@ -1538,7 +1531,7 @@
     },
     "/sdk/v1/human/requests/{request_id}": {
       "get": {
-        "operationId": "get_human_request_sdk_v1_human_requests__request_id__get",
+        "operationId": "human_get_sdk_v1_human_requests__request_id__get",
         "parameters": [
           {
             "in": "path",
@@ -1555,6 +1548,8 @@
             "required": false,
             "schema": {
               "default": 0,
+              "maximum": 25,
+              "minimum": 0,
               "title": "Wait",
               "type": "integer"
             }
@@ -1582,7 +1577,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Get Human Request",
+        "summary": "Human Get",
         "tags": [
           "sdk"
         ]
@@ -1590,7 +1585,6 @@
     },
     "/sdk/v1/knowledge/search": {
       "post": {
-        "description": "P2.",
         "operationId": "knowledge_search_sdk_v1_knowledge_search_post",
         "requestBody": {
           "content": {
