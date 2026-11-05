@@ -166,6 +166,26 @@ def require_broker() -> None:
         pytest.skip("the broker cannot mint run tokens yet (owner SP, P1-SP-04)")
 
 
+def platform_phase() -> int:
+    """The stack's AM_PLATFORM_PHASE: the environment, else the repo's .env (what `make up`
+    started the stack with), else 1."""
+    value = os.environ.get("AM_PLATFORM_PHASE")
+    env_file = ROOT / ".env"
+    if value is None and env_file.exists():
+        for line in env_file.read_text().splitlines():
+            if line.strip().startswith("AM_PLATFORM_PHASE="):
+                value = line.split("=", 1)[1].strip()
+    return int(value or 1)
+
+
+def require_phase(phase: int) -> None:
+    """Each phase demo runs against a stack started for that phase (docs/plan/10, 11 §6):
+    phase 1 lists uncertified versions, phase 2 requires certification and P2 tools."""
+    current = platform_phase()
+    if current != phase:
+        pytest.skip(f"needs AM_PLATFORM_PHASE={phase} (the stack runs phase {current})")
+
+
 def require_agent(name: str) -> Path:
     path = AGENTS / name
     if not (path / "agent.yaml").exists():
