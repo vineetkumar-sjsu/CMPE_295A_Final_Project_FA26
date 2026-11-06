@@ -570,3 +570,51 @@ def test_unreachable_upstream_is_502() -> None:
 
 def test_internal_token_constant_matches() -> None:
     assert TOKEN and RUN_TOKEN_KEY
+
+
+# --- P2-SP-01: decision flow --------------------------------------------------------------
+
+
+def test_approval_reporting_sequence_pending_then_approved_ok(h: BrokerHarness) -> None:
+    r = Run(h, policy=ALWAYS_REFUND)
+    r.handshake()
+    rid = err(_refund(r, "refund-1"), 409, "APPROVAL_PENDING")["details"]["input_request_id"]
+    h.control.request_by_id(r.fake, rid).update(state="answered", answer={"choice": "approve"})
+    assert _refund(r, "refund-1").status_code == 200
+    assert [(tc["decision"], tc["status"]) for tc in r.calls()] == [
+        ("pending", "not_executed"),
+        ("approved", "ok"),
+    ]
+
+
+def test_deny_wins_on_reevaluation_after_approval(h: BrokerHarness) -> None:
+    r = Run(h, policy=ALWAYS_REFUND)
+    r.handshake()
+    rid = err(_refund(r, "refund-1"), 409, "APPROVAL_PENDING")["details"]["input_request_id"]
+    h.control.request_by_id(r.fake, rid).update(state="answered", answer={"choice": "approve"})
+    r.fake.policy = {**ALWAYS_REFUND, "blocked_tools": ["stripe.create_refund"]}
+    e = err(_refund(r, "refund-1"), 403, "POLICY_DENIED")
+    assert e["details"]["reason_code"] == "TOOL_BLOCKED"
+    assert [tc["decision"] for tc in r.calls()] == ["pending", "deny"]
+    assert r.h.workspace_state(r.fake.workspace_id or "")["refunds"] == []
+
+
+def test_rejected_approval_is_reported(h: BrokerHarness) -> None:
+    r = Run(h, policy=ALWAYS_REFUND)
+    r.handshake()
+    rid = err(_refund(r, "refund-1"), 409, "APPROVAL_PENDING")["details"]["input_request_id"]
+    h.control.request_by_id(r.fake, rid).update(state="answered", answer={"choice": "reject"})
+    err(_refund(r, "refund-1"), 409, "ACTION_REJECTED")
+    assert [tc["decision"] for tc in r.calls()] == ["pending", "rejected"]
+    rid2 = h.control.request_by_id(r.fake, rid)
+    rid2["state"] = "expired"
+    err(_refund(r, "refund-1"), 409, "APPROVAL_EXPIRED")
+
+
+def test_policy_deny_is_recorded_by_control(h: BrokerHarness) -> None:
+    r = Run(h, policy={"spend_cap_cents_per_day": 100})
+    r.handshake()
+    e = err(_refund(r, "refund-1"), 403, "POLICY_DENIED")
+    assert e["details"]["reason_code"] == "SPEND_CAP_EXCEEDED"
+    (tc,) = r.calls()
+    assert (tc["decision"], tc["status"], tc["amount_cents"]) == ("deny", "not_executed", 2900)
