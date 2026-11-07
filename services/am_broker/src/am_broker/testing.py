@@ -92,6 +92,9 @@ class FakeRun:
         self.connections: frozenset[str] | None = kw.get("connections")
         self.documents: list[dict[str, str]] = list(kw.get("documents") or [])
         self.workspace_id: str | None = kw.get("workspace_id")
+        # connector -> SecretRef {ciphertext_b64, key_version, tenant_id, connector}: a connected
+        # live connector with a secret is served by the live back end.
+        self.secrets: dict[str, dict[str, Any]] = dict(kw.get("secrets") or {})
         self.created_at = _now()
         self.max_input_wait_s = 86400
         self.events: list[dict[str, Any]] = []
@@ -362,7 +365,13 @@ class FakeControl:
                         f"Connect {connector} first",
                         {"connector": connector},
                     )
-                # No Stripe here: a connected live connector is served by the sandbox.
+                if connector in run.secrets:
+                    return {
+                        "backend": "live",
+                        "workspace_id": None,
+                        "secret": run.secrets[connector],
+                    }
+                # No secret given: a connected live connector is served by the sandbox.
             return {"backend": "sandbox", "workspace_id": run.workspace_id, "secret": None}
 
         @r.post("/policy/evaluate")
@@ -515,7 +524,14 @@ class ServerThread:
 class BrokerHarness:
     """The real broker app plus FakeControl, the mock-mode gateway and a real demo-saas."""
 
-    def __init__(self, *, status_cache_s: float = 0.0, apps: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        status_cache_s: float = 0.0,
+        apps: dict[str, Any] | None = None,
+        master_keys: str = "",
+        stripe_api_base: str = "http://stripe.invalid",
+    ) -> None:
         from am_demo_saas.app import create_app as create_demo_saas
         from am_demo_saas.settings import Settings as DemoSaasSettings
         from am_llm_gateway.app import create_app as create_gateway
@@ -531,6 +547,8 @@ class BrokerHarness:
             llm_gateway_url="http://llm-gateway",
             demo_saas_url="http://demo-saas",
             status_cache_s=status_cache_s,
+            broker_master_keys=master_keys,
+            stripe_api_base=stripe_api_base,  # never the real Stripe from tests
         )
         self.catalog = load_catalog(self.settings)
         self.control = FakeControl(self.catalog)
