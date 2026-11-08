@@ -5,7 +5,12 @@ import { PUBLIC_PATHS, loginPath, setUnauthorizedHandler } from "./api/client";
 import { AppLayout, RequireAuth, RequireRole } from "./components/Layout";
 import { PageHeader } from "./components/ui";
 import { meKey } from "./features/auth/hooks";
+import { AgentDetailPage } from "./pages/AgentDetailPage";
+import { InstallationPage } from "./pages/InstallationPage";
+import { InstallationsPage } from "./pages/InstallationsPage";
+import { InstallWizardPage } from "./pages/InstallWizardPage";
 import { LoginPage } from "./pages/LoginPage";
+import { MarketplacePage } from "./pages/MarketplacePage";
 import { AdminOverviewPage, HomeRedirect, NotFoundPage } from "./pages/MiscPages";
 import { SignupPage } from "./pages/SignupPage";
 
@@ -24,8 +29,11 @@ export const routes: RouteObject[] = [
       {
         element: <RequireRole role="buyer" />,
         children: [
-          { path: "/marketplace", element: <PageHeader title="Marketplace" /> },
-          { path: "/installations", element: <PageHeader title="Installations" /> },
+          { path: "/marketplace", element: <MarketplacePage /> },
+          { path: "/marketplace/:slug", element: <AgentDetailPage /> },
+          { path: "/marketplace/:slug/install", element: <InstallWizardPage /> },
+          { path: "/installations", element: <InstallationsPage /> },
+          { path: "/installations/:id", element: <InstallationPage /> },
           { path: "/runs", element: <PageHeader title="Runs" /> },
           { path: "/approvals", element: <PageHeader title="Approvals" /> },
         ],
