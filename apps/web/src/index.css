@@ -1,1 +1,95 @@
 @import "tailwindcss";
+
+@theme {
+  /* Approval buttons stack at ≤ 480 px and sit in a row above it (08 §3.6). */
+  --breakpoint-xs: 30.0625rem;
+}
+
+@layer base {
+  body {
+    @apply bg-gray-50 text-gray-950 antialiased;
+  }
+
+  /* Visible focus ring on every interactive element (08 §1 accessibility). */
+  :focus-visible {
+    outline: 2px solid var(--color-blue-700);
+    outline-offset: 2px;
+  }
+}
+
+/* rjsf default theme markup, styled to match the rest of the app. */
+.rjsf fieldset {
+  @apply m-0 border-0 p-0;
+}
+.rjsf legend {
+  @apply sr-only;
+}
+.rjsf .form-group {
+  @apply mb-4;
+}
+.rjsf .control-label,
+.rjsf label {
+  @apply mb-1 block text-sm font-medium text-gray-900;
+}
+.rjsf .checkbox label {
+  @apply flex items-center gap-2;
+}
+.rjsf input:not([type="checkbox"]):not([type="radio"]),
+.rjsf select,
+.rjsf textarea {
+  @apply block w-full rounded-md border border-gray-400 bg-white px-3 py-2 text-sm text-gray-950;
+}
+.rjsf .field-description,
+.rjsf .help-block {
+  @apply mt-1 text-xs text-gray-700;
+}
+.rjsf .error-detail {
+  @apply m-0 mt-1 list-none p-0 text-sm text-red-800;
+}
+.rjsf .has-error input,
+.rjsf .has-error select,
+.rjsf .has-error textarea {
+  @apply border-red-700;
+}
+.rjsf .required {
+  @apply text-red-800;
+}
+
+/* Sanitized markdown. */
+.markdown > * + * {
+  @apply mt-3;
+}
+.markdown h1 {
+  @apply text-xl font-semibold;
+}
+.markdown h2 {
+  @apply text-lg font-semibold;
+}
+.markdown h3 {
+  @apply font-semibold;
+}
+.markdown ul {
+  @apply list-disc pl-5;
+}
+.markdown ol {
+  @apply list-decimal pl-5;
+}
+.markdown a {
+  @apply text-blue-800 underline;
+}
+.markdown code {
+  @apply rounded bg-gray-100 px-1 font-mono text-[0.85em];
+}
+.markdown pre {
+  @apply overflow-x-auto rounded bg-gray-100 p-3;
+}
+.markdown table {
+  @apply block overflow-x-auto text-left;
+}
+.markdown th,
+.markdown td {
+  @apply border border-gray-200 px-2 py-1;
+}
+.markdown blockquote {
+  @apply border-l-4 border-gray-300 pl-3 text-gray-800;
+}
