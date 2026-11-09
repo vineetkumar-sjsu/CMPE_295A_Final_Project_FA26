@@ -1,7 +1,7 @@
 import Form from "@rjsf/core";
 import type { RJSFSchema, UiSchema } from "@rjsf/utils";
 import validator from "@rjsf/validator-ajv8";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import { ApiError } from "../api/errors";
 import type { JsonObject } from "../api/types";
@@ -37,6 +37,9 @@ export function SchemaForm({
   /** Submit button(s); defaults to a "Submit" button. */
   children?: ReactNode;
 }) {
+  // Keep the entered values across re-renders even when the caller does not control formData
+  // (rjsf would otherwise recompute state from an undefined formData prop).
+  const [localData, setLocalData] = useState<JsonObject | undefined>(formData);
   const extraErrors = useMemo(
     () =>
       serverError instanceof ApiError && serverError.fieldErrors.length > 0
@@ -50,14 +53,18 @@ export function SchemaForm({
       className="rjsf"
       schema={schema as RJSFSchema}
       uiSchema={uiSchema}
-      formData={formData}
+      formData={formData ?? localData}
       validator={validator}
       idPrefix={idPrefix}
       disabled={disabled}
       extraErrors={extraErrors}
       showErrorList={false}
       noHtml5Validate
-      onChange={(e) => onChange?.((e.formData ?? {}) as JsonObject)}
+      onChange={(e) => {
+        const data = (e.formData ?? {}) as JsonObject;
+        setLocalData(data);
+        onChange?.(data);
+      }}
       onSubmit={(e) => onSubmit((e.formData ?? {}) as JsonObject)}
     >
       {children ?? (

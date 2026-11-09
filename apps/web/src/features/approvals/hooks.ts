@@ -31,16 +31,17 @@ export function useOpenApprovalsCount(enabled: boolean) {
   });
 }
 
-export function useInputRequest(id: string | undefined) {
+export function fetchInputRequest(id: string) {
+  return unwrap(
+    api.GET("/api/v1/input-requests/{request_id}", { params: { path: { request_id: id } } }),
+  );
+}
+
+export function useInputRequest(id: string | undefined, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ["inputRequest", id],
-    enabled: !!id,
-    queryFn: () =>
-      unwrap(
-        api.GET("/api/v1/input-requests/{request_id}", {
-          params: { path: { request_id: id! } },
-        }),
-      ),
+    enabled: !!id && (options.enabled ?? true),
+    queryFn: () => fetchInputRequest(id!),
   });
 }
 
