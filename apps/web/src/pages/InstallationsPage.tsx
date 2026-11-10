@@ -40,8 +40,8 @@ function Row({ inst }: { inst: Installation }) {
       <td className="px-3 py-2">
         <div className="flex flex-wrap justify-end gap-2">
           <RunNowButton installation={inst} variant="secondary" />
-          <LinkButton to={`/installations/${inst.id}`} aria-label={`Open ${inst.agent.name}`}>
-            Open
+          <LinkButton to={`/installations/${inst.id}`}>
+            Open <span className="sr-only">{inst.agent.name}</span>
           </LinkButton>
         </div>
       </td>

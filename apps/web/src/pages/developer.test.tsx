@@ -206,7 +206,7 @@ describe("tokens", () => {
       },
     });
     renderApp("/developer/tokens");
-    expect(await screen.findByText("laptop")).toBeTruthy();
+    expect(await screen.findByRole("cell", { name: "laptop" })).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("Token name"), { target: { value: "ci" } });
     fireEvent.click(screen.getByRole("button", { name: "Create token" }));

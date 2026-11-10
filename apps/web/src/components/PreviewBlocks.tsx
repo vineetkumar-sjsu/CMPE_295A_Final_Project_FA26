@@ -47,7 +47,7 @@ function PreviewBlockView({ block }: { block: PreviewBlock }) {
           role="region"
           aria-label="Preview table"
         >
-          <table className="min-w-full text-left text-sm">
+          <table className="w-max min-w-full text-left text-sm">
             <thead className="bg-gray-50 text-xs text-gray-700">
               <tr>
                 {(block.columns ?? []).map((c, i) => (
@@ -61,7 +61,7 @@ function PreviewBlockView({ block }: { block: PreviewBlock }) {
               {(block.rows ?? []).map((row, r) => (
                 <tr key={r}>
                   {row.map((cell, c) => (
-                    <td key={c} className="px-3 py-2 align-top">
+                    <td key={c} className="max-w-xs min-w-16 px-3 py-2 align-top">
                       {cell}
                     </td>
                   ))}
