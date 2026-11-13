@@ -31,6 +31,7 @@ AGENTMKT_CONFORMANCE_TARGET=am_broker.testing:conformance_target \
 | `executor.py` | the tool algorithm (05 §3.3), facts (§6.3), approvals (§4), back ends, reporting |
 | `crypto.py` | vault: AES-256-GCM with versioned keys, `/internal/v1/secrets` verification (05 §5) |
 | `stripe_live.py` | live Stripe (test mode) back end for configurable installs (05 §6.4) |
+| `ratelimit.py` | 50 requests/s per run token on `/sdk/v1` (token bucket, 429 + `Retry-After`) |
 | `app.py` | routes for both listeners |
 | `testing.py` | `FakeControl`, `BrokerHarness` and the conformance target (tests only) |
 
@@ -98,3 +99,9 @@ AGENTMKT_CONFORMANCE_TARGET=am_broker.testing:conformance_target \
   `succeeded` (the catalog has only that status). Stripe 404 maps to `NOT_FOUND`,
   401/403 to `PROVIDER_ERROR`, already-refunded/over-amount to `CONFLICT`, other 400s to
   `INVALID_ARGS`, 5xx and network errors to `502 UPSTREAM_ERROR`.
+- **Rate limit (P2-SP-05):** a token bucket per bearer token (`AM_RATE_LIMIT_PER_S`, default 50,
+  capacity = one second's worth), checked in a middleware before the token is verified so a flood
+  costs no control-api lookups. Over the limit: `429 RATE_LIMITED` with `Retry-After` (whole
+  seconds, ≥ 1), which the SDK honours. Buckets are keyed by a hash of the header and kept in
+  process (one broker replica). The middleware writes the error envelope itself because
+  `ApiError` cannot carry headers.
