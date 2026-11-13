@@ -618,3 +618,30 @@ def test_policy_deny_is_recorded_by_control(h: BrokerHarness) -> None:
     assert e["details"]["reason_code"] == "SPEND_CAP_EXCEEDED"
     (tc,) = r.calls()
     assert (tc["decision"], tc["status"], tc["amount_cents"]) == ("deny", "not_executed", 2900)
+
+
+def test_invoice_facts_come_from_the_sandbox(h: BrokerHarness) -> None:
+    # 05 §6.3: draft amount = subtotal + tax computed from pending items; finalize amount comes
+    # from `stripe._get_invoice`, an internal demo-saas tool.
+    caps = (
+        "tool:stripe.list_pending_invoice_items",
+        "tool:stripe.create_draft_invoice",
+        "tool:stripe.finalize_invoice",
+    )
+    r = Run(h, caps)
+    r.handshake()
+    items = r.tool("stripe.list_pending_invoice_items", {}).json()["result"]["items"]
+    cid = items[0]["customer_id"]
+    subtotal = sum(i["amount_cents"] for i in items if i["customer_id"] == cid)
+    draft = r.tool("stripe.create_draft_invoice", {"customer_id": cid, "tax_rate_bps": 1000}, "d")
+    assert draft.status_code == 200, draft.text
+    total = draft.json()["result"]["total_cents"]
+    assert total == subtotal + (subtotal * 1000 + 5000) // 10000
+    fin = r.tool(
+        "stripe.finalize_invoice", {"invoice_id": draft.json()["result"]["invoice_id"]}, "f"
+    )
+    err(fin, 409, "APPROVAL_PENDING")  # the default policy asks before finalising
+    calls = {tc["tool"]: tc for tc in r.calls()}
+    assert calls["stripe.create_draft_invoice"]["facts"] == {"total_cents": total}
+    fin_call = calls["stripe.finalize_invoice"]
+    assert (fin_call["facts"], fin_call["decision"]) == ({"total_cents": total}, "pending")

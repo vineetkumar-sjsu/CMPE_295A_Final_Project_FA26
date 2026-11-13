@@ -9,7 +9,7 @@ import copy
 import secrets
 import string
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from am_contracts.demo_saas import WorkspaceState
@@ -39,6 +39,16 @@ _ID_LISTS = (
 )
 _APPEND_LISTS = ("daily_sales", "competitor_prices")
 _KEYED_LISTS = {"faq_documents": "filename"}
+
+# Internal tools: not in the catalog (the broker uses them for facts only, 05 §6.3).
+INTERNAL_TOOLS: dict[str, dict[str, Any]] = {
+    "stripe._get_invoice": {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["invoice_id"],
+        "properties": {"invoice_id": {"type": "string"}},
+    },
+}
 
 
 class ToolError(Exception):
@@ -147,24 +157,28 @@ class Workspace:
     ) -> dict[str, Any]:
         handler = _HANDLERS.get(tool)
         descriptor = get_catalog().get(tool)
-        if handler is None or descriptor is None or descriptor.connector not in SANDBOX_CONNECTORS:
+        if handler is not None and tool in INTERNAL_TOOLS:
+            input_schema, side_effect = INTERNAL_TOOLS[tool], False
+        elif (
+            handler is None or descriptor is None or descriptor.connector not in SANDBOX_CONNECTORS
+        ):
             raise ToolError("INVALID_ARGS", f"tool {tool!r} is not available in the sandbox")
-        args = _with_defaults(descriptor.input_schema, args)
-        errors = sorted(
-            Draft202012Validator(descriptor.input_schema).iter_errors(args), key=lambda e: e.path
-        )
+        else:
+            input_schema, side_effect = descriptor.input_schema, descriptor.side_effect
+        args = _with_defaults(input_schema, args)
+        errors = sorted(Draft202012Validator(input_schema).iter_errors(args), key=lambda e: e.path)
         if errors:
             first = errors[0]
             where = ".".join(str(p) for p in first.path) or "args"
             raise ToolError("INVALID_ARGS", f"{where}: {first.message}")
 
         idem_slot = f"{tool}:{idempotency_key}" if idempotency_key else None
-        if descriptor.side_effect and idem_slot and idem_slot in self._state["idempotency"]:
+        if side_effect and idem_slot and idem_slot in self._state["idempotency"]:
             return copy.deepcopy(self._state["idempotency"][idem_slot])
 
         result = handler(self, args)
 
-        if descriptor.side_effect:
+        if side_effect:
             if idem_slot:
                 self._state["idempotency"][idem_slot] = copy.deepcopy(result)
             self._state["event_log"].append(
@@ -302,6 +316,155 @@ class Workspace:
             )
         return {"products": out[: args["limit"]]}
 
+    def _product(self, product_id: str) -> dict[str, Any]:
+        return self._find("products", product_id, "product")
+
+    def _sales_summary(self, args: dict[str, Any]) -> dict[str, Any]:
+        product = self._product(args["product_id"])
+        rows = sorted(
+            (d for d in self._state.get("daily_sales", []) if d["product_id"] == product["id"]),
+            key=lambda d: d["date"],
+        )[-args["days"] :]
+        daily = [
+            {"date": d["date"], "units": d["units"], "revenue_cents": d["revenue_cents"]}
+            for d in rows
+        ]
+        return {
+            "product_id": product["id"],
+            "days": args["days"],
+            "units_sold": sum(d["units"] for d in daily),
+            "revenue_cents": sum(d["revenue_cents"] for d in daily),
+            "daily": daily,
+        }
+
+    def _update_product_price(self, args: dict[str, Any]) -> dict[str, Any]:
+        product = self._product(args["product_id"])
+        old = self._find("prices", product["default_price_id"], "price")
+        new = {
+            "id": _rand_id("price_", 24),
+            "product_id": product["id"],
+            "unit_amount_cents": args["new_unit_amount_cents"],
+            "recurring_interval": old["recurring_interval"],
+            "active": True,
+            "created_at": self._ts(),
+        }
+        self._state["prices"].append(new)
+        old["active"] = False
+        product["default_price_id"] = new["id"]
+        return {
+            "product_id": product["id"],
+            "old_price_id": old["id"],
+            "new_price_id": new["id"],
+            "old_unit_amount_cents": old["unit_amount_cents"],
+            "new_unit_amount_cents": new["unit_amount_cents"],
+        }
+
+    def _pending_items(self, customer_id: str | None) -> list[dict[str, Any]]:
+        items = [
+            i
+            for i in self._state.get("pending_invoice_items", [])
+            if i.get("invoice_id") is None and customer_id in (None, i["customer_id"])
+        ]
+        return sorted(items, key=lambda i: i["created_at"])
+
+    def _list_pending_invoice_items(self, args: dict[str, Any]) -> dict[str, Any]:
+        keys = ("id", "customer_id", "description", "amount_cents", "created_at")
+        items = self._pending_items(args.get("customer_id"))[: args["limit"]]
+        return {"items": [{k: i[k] for k in keys} for i in items]}
+
+    def _create_draft_invoice(self, args: dict[str, Any]) -> dict[str, Any]:
+        customer = self._find("customers", args["customer_id"], "customer")
+        items = self._pending_items(customer["id"])
+        if not items:
+            raise ToolError("CONFLICT", f"customer {customer['id']} has no pending invoice items")
+        subtotal = sum(i["amount_cents"] for i in items)
+        bps = args["tax_rate_bps"]
+        tax = (subtotal * bps + 5000) // 10000  # round half up (amounts are non-negative)
+        invoice = {
+            "id": _rand_id("in_", 24),
+            "customer_id": customer["id"],
+            "status": "draft",
+            "tax_rate_bps": bps,
+            "subtotal_cents": subtotal,
+            "tax_cents": tax,
+            "total_cents": subtotal + tax,
+            "memo": args.get("memo"),
+            "item_ids": [i["id"] for i in items],
+            "created_at": self._ts(),
+            "finalized_at": None,
+        }
+        for i in items:
+            i["invoice_id"] = invoice["id"]
+        self._state.setdefault("invoices", []).append(invoice)
+        return {
+            "invoice_id": invoice["id"],
+            "status": "draft",
+            "subtotal_cents": subtotal,
+            "tax_cents": tax,
+            "total_cents": subtotal + tax,
+            "item_ids": list(invoice["item_ids"]),
+        }
+
+    def _finalize_invoice(self, args: dict[str, Any]) -> dict[str, Any]:
+        invoice = self._find("invoices", args["invoice_id"], "invoice")
+        if invoice["status"] != "draft":
+            raise ToolError(
+                "CONFLICT", f"invoice {invoice['id']} is {invoice['status']}, not draft"
+            )
+        invoice["status"] = "open"
+        invoice["finalized_at"] = self._ts()
+        return {
+            "invoice_id": invoice["id"],
+            "status": "open",
+            "total_cents": invoice["total_cents"],
+            "hosted_invoice_url": None,
+        }
+
+    def _get_invoice(self, args: dict[str, Any]) -> dict[str, Any]:
+        return {"invoice": copy.deepcopy(self._find("invoices", args["invoice_id"], "invoice"))}
+
+    # market
+
+    def _market_key(self, key: str) -> str:
+        if not any(p["market_key"] == key for p in self._state.get("products", [])):
+            raise ToolError("NOT_FOUND", f"market_key {key} not found")
+        return key
+
+    def _competitor_prices(self, args: dict[str, Any]) -> dict[str, Any]:
+        key = self._market_key(args["market_key"])
+        obs = sorted(
+            (o for o in self._state.get("competitor_prices", []) if o["market_key"] == key),
+            key=lambda o: (o["observed_at"], o["competitor"]),
+        )
+        return {
+            "market_key": key,
+            "observations": [
+                {
+                    "competitor": o["competitor"],
+                    "unit_amount_cents": o["unit_amount_cents"],
+                    "observed_at": o["observed_at"],
+                }
+                for o in obs
+            ],
+        }
+
+    def _review_sentiment(self, args: dict[str, Any]) -> dict[str, Any]:
+        key = self._market_key(args["market_key"])
+        since = self._clock() - timedelta(days=args["days"])
+        window = [
+            r
+            for r in self._state.get("reviews", [])
+            if r["market_key"] == key and datetime.fromisoformat(r["created_at"]) >= since
+        ]
+        score = sum((r["rating"] - 3) / 2 for r in window) / len(window) if window else 0.0
+        highlights = sorted({r["text"] for r in window}, key=lambda t: (len(t), t))[:5]
+        return {
+            "market_key": key,
+            "score": round(score, 4),
+            "sample_size": len(window),
+            "highlights": highlights,
+        }
+
 
 def _with_defaults(schema: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(args, dict):
@@ -327,5 +490,12 @@ _HANDLERS: dict[str, Callable[[Workspace, dict[str, Any]], dict[str, Any]]] = {
     "stripe.list_charges": Workspace._list_charges,
     "stripe.create_refund": Workspace._create_refund,
     "stripe.list_products": Workspace._list_products,
-    # P3 tools (sales_summary, update_product_price, invoices, market.*) land with P3-SP tasks.
+    "stripe.sales_summary": Workspace._sales_summary,
+    "stripe.update_product_price": Workspace._update_product_price,
+    "stripe.list_pending_invoice_items": Workspace._list_pending_invoice_items,
+    "stripe.create_draft_invoice": Workspace._create_draft_invoice,
+    "stripe.finalize_invoice": Workspace._finalize_invoice,
+    "stripe._get_invoice": Workspace._get_invoice,
+    "market.competitor_prices": Workspace._competitor_prices,
+    "market.review_sentiment": Workspace._review_sentiment,
 }

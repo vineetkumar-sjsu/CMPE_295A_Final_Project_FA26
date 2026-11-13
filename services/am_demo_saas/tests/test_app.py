@@ -401,3 +401,69 @@ def test_ui_requires_signature_in_staging(tmp_path: Path) -> None:
     r = c.get(f"/ui/workspaces/{ws}?sig={sig}")
     assert r.status_code == 200
     assert f"sig={sig}" in r.text  # tab links and the form keep the signature
+
+
+# --- P2-SP-03: the remaining sandbox tools over HTTP ----------------------------------------
+
+
+def test_invoice_and_price_tools_over_http(client: TestClient) -> None:
+    ws = _create(client)
+    items = _tool(client, ws, "stripe.list_pending_invoice_items", {}).json()["result"]["items"]
+    assert len(items) == 12
+    cid = items[0]["customer_id"]
+    draft = _tool(
+        client,
+        ws,
+        "stripe.create_draft_invoice",
+        {"customer_id": cid, "tax_rate_bps": 2000},
+        "inv-1",
+    )
+    assert draft.status_code == 200, draft.text
+    inv_id = draft.json()["result"]["invoice_id"]
+    conflict = _tool(
+        client, ws, "stripe.create_draft_invoice", {"customer_id": cid, "tax_rate_bps": 2000}
+    )
+    assert conflict.status_code == 422
+    assert conflict.json()["error"]["details"]["tool_code"] == "CONFLICT"
+    got = _tool(client, ws, "stripe._get_invoice", {"invoice_id": inv_id})
+    assert got.status_code == 200 and got.json()["result"]["invoice"]["status"] == "draft"
+    fin = _tool(client, ws, "stripe.finalize_invoice", {"invoice_id": inv_id})
+    assert fin.json()["result"]["status"] == "open"
+    missing = _tool(client, ws, "stripe.finalize_invoice", {"invoice_id": "in_nope"})
+    assert missing.status_code == 404
+    assert missing.json()["error"]["details"]["tool_code"] == "NOT_FOUND"
+
+    html = client.get(f"/ui/workspaces/{ws}?tab=invoices").text
+    assert inv_id in html and "open" in html
+
+    prod = _state(client, ws)["products"][1]
+    r = _tool(
+        client,
+        ws,
+        "stripe.update_product_price",
+        {"product_id": prod["id"], "new_unit_amount_cents": 3900},
+        "p-1",
+    )
+    assert r.status_code == 200, r.text
+    assert "39.00 USD" in client.get(f"/ui/workspaces/{ws}?tab=products").text
+    s = _state(client, ws)
+    assert [e["tool"] for e in s["event_log"]] == [
+        "stripe.create_draft_invoice",
+        "stripe.finalize_invoice",
+        "stripe.update_product_price",
+    ]
+
+
+def test_market_and_sales_tools_over_http(client: TestClient) -> None:
+    ws = _create(client)
+    prod = _state(client, ws)["products"][0]
+    s = _tool(client, ws, "stripe.sales_summary", {"product_id": prod["id"], "days": 7})
+    assert s.status_code == 200 and len(s.json()["result"]["daily"]) == 7
+    cp = _tool(client, ws, "market.competitor_prices", {"market_key": prod["market_key"]})
+    assert len(cp.json()["result"]["observations"]) == 9
+    rs = _tool(
+        client, ws, "market.review_sentiment", {"market_key": prod["market_key"], "days": 90}
+    )
+    assert -1 <= rs.json()["result"]["score"] <= 1
+    bad = _tool(client, ws, "market.review_sentiment", {"market_key": "nope"})
+    assert bad.status_code == 404

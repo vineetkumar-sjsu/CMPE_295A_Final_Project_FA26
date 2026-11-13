@@ -455,4 +455,155 @@ def build(name: str, *, seed: int, workspace_id: str, created_at: datetime) -> d
             "faq_documents": documents(name),
         }
     )
+    # P2/P3 entities come from their own RNG so the P1 entities above keep their ids.
+    state.update(_market_data(seed, created_at, customers, products, prices))
     return state
+
+
+_COMPETITORS = ("Acme Cloud", "Brightdesk", "Northwind SaaS")
+
+_REVIEW_TEXT = {
+    "positive": [
+        "Does exactly what we need.",
+        "Great value for the price.",
+        "Support answered within an hour, very happy.",
+        "Setup took five minutes. Love it.",
+        "Rock solid for our whole team.",
+    ],
+    "neutral": [
+        "Fine, but the docs could be better.",
+        "Works. Nothing special.",
+        "Okay for small teams.",
+    ],
+    "negative": [
+        "Outdated designs, nothing new in a year.",
+        "The templates feel outdated now.",
+        "Outdated and overpriced compared to alternatives.",
+        "Pricing went up and features did not.",
+        "Hard to cancel.",
+    ],
+}
+
+_INVOICE_ITEMS = [
+    ("Onboarding workshop", 25000),
+    ("Extra seats (prorated)", 4500),
+    ("Priority support add-on", 9900),
+    ("Custom domain setup", 5000),
+    ("Data migration", 15000),
+    ("API overage", 1250),
+]
+
+
+def _market_data(
+    seed: int,
+    created_at: datetime,
+    customers: list[dict[str, Any]],
+    products: list[dict[str, Any]],
+    prices: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """daily_sales, competitor_prices, reviews and pending_invoice_items (06 §3.2)."""
+    rng = random.Random(f"{seed}:market")  # noqa: S311 (deterministic fixtures)
+    price_of = {p["id"]: p["unit_amount_cents"] for p in prices}
+    today = created_at.date()
+
+    # 90 days per product; Pro trends up, Template Pack trends down, others flat with noise.
+    daily_sales: list[dict[str, Any]] = []
+    base_units = {"Starter": 6, "Pro": 4, "Team": 1, "Lifetime Deal": 1, "Template Pack": 8}
+    for prod in products:
+        unit = price_of[prod["default_price_id"]]
+        for i in range(90):
+            day = today - timedelta(days=90 - i)
+            t = i / 89  # 0 (oldest) .. 1 (newest)
+            trend = {"Pro": 1 + 1.5 * t, "Template Pack": 1.6 - 1.4 * t}.get(prod["name"], 1.0)
+            units = max(0, round(base_units[prod["name"]] * trend + rng.uniform(-1.5, 1.5)))
+            daily_sales.append(
+                {
+                    "product_id": prod["id"],
+                    "date": day.isoformat(),
+                    "units": units,
+                    "revenue_cents": units * unit,
+                }
+            )
+
+    # 3 competitors x 5 products, 3 observations each within the last 30 days.
+    competitor_prices: list[dict[str, Any]] = []
+    for prod in products:
+        unit = price_of[prod["default_price_id"]]
+        for comp in _COMPETITORS:
+            level = rng.uniform(0.8, 1.25)
+            for days_ago in sorted(rng.sample(range(1, 30), 3), reverse=True):
+                cents = round(unit * level * rng.uniform(0.97, 1.03) / 100.0) * 100 - 1
+                competitor_prices.append(
+                    {
+                        "market_key": prod["market_key"],
+                        "competitor": comp,
+                        "unit_amount_cents": max(99, cents),
+                        "observed_at": _iso(
+                            created_at - timedelta(days=days_ago, hours=rng.uniform(0, 12))
+                        ),
+                    }
+                )
+
+    # 50 reviews; Template Pack mostly negative ("outdated").
+    reviews: list[dict[str, Any]] = []
+    per_product = {"Starter": 10, "Pro": 12, "Team": 8, "Lifetime Deal": 8, "Template Pack": 12}
+    n = 0
+    for prod in products:
+        for _ in range(per_product[prod["name"]]):
+            n += 1
+            if prod["name"] == "Template Pack":
+                rating = rng.choice([1, 1, 2, 2, 2, 3, 4])
+            else:
+                rating = rng.choice([3, 4, 4, 5, 5, 5, 2])
+            mood = "negative" if rating <= 2 else "neutral" if rating == 3 else "positive"
+            text = rng.choice(_REVIEW_TEXT[mood])
+            if prod["name"] == "Template Pack" and mood == "negative" and "utdated" not in text:
+                text = "Outdated. " + text
+            reviews.append(
+                {
+                    "id": f"rev_{n:04d}",
+                    "market_key": prod["market_key"],
+                    "rating": rating,
+                    "text": text,
+                    "created_at": _iso(created_at - timedelta(days=rng.uniform(1, 89))),
+                }
+            )
+
+    # 12 items across 6 customers: 4 with addresses in CA/NY/DE/GB, 2 without an address.
+    def first_with(country: str, state_code: str | None) -> dict[str, Any]:
+        return next(
+            c
+            for c in customers
+            if c["address"]
+            and c["address"]["country"] == country
+            and c["address"]["state"] == state_code
+        )
+
+    billed = [
+        first_with("US", "CA"),
+        first_with("US", "NY"),
+        first_with("DE", None),
+        first_with("GB", None),
+        *[c for c in customers if c["address"] is None][:2],
+    ]
+    pending: list[dict[str, Any]] = []
+    for cus in billed:
+        for desc, cents in rng.sample(_INVOICE_ITEMS, 2):
+            pending.append(
+                {
+                    "id": "ii_" + _alnum(rng, 24),
+                    "customer_id": cus["id"],
+                    "description": desc,
+                    "amount_cents": cents,
+                    "created_at": _iso(created_at - timedelta(days=rng.uniform(1, 25))),
+                    "invoice_id": None,
+                }
+            )
+
+    return {
+        "daily_sales": daily_sales,
+        "competitor_prices": competitor_prices,
+        "reviews": reviews,
+        "pending_invoice_items": pending,
+        "invoices": [],
+    }
