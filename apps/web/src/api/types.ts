@@ -28,6 +28,25 @@ export type DeveloperAgent = S["DeveloperAgent"];
 export type DeveloperVersionItem = S["DeveloperVersionItem"];
 export type VersionDetail = S["VersionDetail"];
 
+// Phase 2
+export type Policy = S["Policy"];
+export type AlwaysRule = S["AlwaysRule"];
+export type FactRule = S["FactRule"];
+export type ApprovalRule = AlwaysRule | FactRule;
+export type WorkingHours = S["WorkingHours"];
+export type PolicyResponse = S["PolicyResponse"];
+export type SpendToday = S["SpendToday"];
+export type Connection = S["Connection"];
+export type Schedule = S["Schedule"];
+export type KnowledgeDocument = S["KnowledgeDocument"];
+export type WebhookEndpoint = S["WebhookEndpoint"];
+export type WebhookCreated = S["WebhookCreated"];
+export type UsageSummary = S["UsageSummary"];
+export type AuditEvent = S["AuditEvent"];
+export type CertificationReport = S["CertificationReport"];
+export type CertificationTrial = S["CertificationTrial"];
+export type StaticCheck = S["StaticCheck"];
+
 export type JsonObject = { [key: string]: unknown };
 
 export const TERMINAL_RUN_STATES: readonly RunState[] = ["succeeded", "failed", "cancelled"];
