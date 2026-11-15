@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import type { Installation } from "../api/types";
 import { ErrorBanner } from "../components/ErrorBanner";
@@ -19,11 +19,24 @@ import {
 } from "../features/installations/hooks";
 import { useRuns } from "../features/runs/hooks";
 import { formatDateTime, modeLabel } from "../lib/format";
+import {
+  KnowledgeTab,
+  PauseButton,
+  PolicyTab,
+  SchedulesTab,
+  SpendTodayCard,
+  VersionCard,
+  WebhooksTab,
+} from "./InstallationTabs";
 
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "runs", label: "Runs" },
   { id: "settings", label: "Settings" },
+  { id: "policy", label: "Policy" },
+  { id: "schedules", label: "Schedules" },
+  { id: "webhooks", label: "Webhooks" },
+  { id: "knowledge", label: "Knowledge" },
 ];
 
 function OverviewTab({ inst }: { inst: Installation }) {
@@ -34,6 +47,7 @@ function OverviewTab({ inst }: { inst: Installation }) {
       <Card>
         <div className="flex flex-wrap items-center gap-3">
           <RunNowButton installation={inst} />
+          <PauseButton inst={inst} />
           <a
             href={inst.sandbox_url}
             target="_blank"
@@ -43,12 +57,26 @@ function OverviewTab({ inst }: { inst: Installation }) {
             Open sandbox<span className="sr-only"> (opens in a new tab)</span>
           </a>
         </div>
-        {!inst.readiness.ready && inst.readiness.missing.length > 0 && (
+        {!inst.enabled && (
+          <p className="mt-3 text-sm text-gray-800">
+            Paused: runs cannot start and the agent cannot take actions until you resume.
+          </p>
+        )}
+        {inst.enabled && !inst.readiness.ready && inst.readiness.missing.length > 0 && (
           <p className="mt-3 text-sm text-amber-900">
             Not ready: missing {inst.readiness.missing.join(", ")}.
+            {inst.readiness.missing.some((m) => m.startsWith("connection:")) && (
+              <>
+                {" "}
+                <Link to="/connections" className="underline">
+                  Add a connection
+                </Link>
+              </>
+            )}
           </p>
         )}
       </Card>
+      <SpendTodayCard inst={inst} />
       <section aria-labelledby="recent-runs">
         <h2 id="recent-runs" className="mb-2 text-lg font-semibold">
           Recent runs
@@ -127,6 +155,7 @@ function SettingsTab({ inst }: { inst: Installation }) {
         <p className="text-sm">{modeLabel(inst.mode)}</p>
         <p className="mt-1 text-sm text-gray-700">To change mode, uninstall and install again.</p>
       </Card>
+      <VersionCard inst={inst} />
       {inst.mode === "configurable" && (
         <Card aria-labelledby="config-heading">
           <h2 id="config-heading" className="mb-3 text-lg font-semibold">
@@ -209,6 +238,10 @@ export function InstallationPage() {
         {tab === "overview" && <OverviewTab inst={inst} />}
         {tab === "runs" && <RunsTab inst={inst} />}
         {tab === "settings" && <SettingsTab inst={inst} />}
+        {tab === "policy" && <PolicyTab inst={inst} />}
+        {tab === "schedules" && <SchedulesTab inst={inst} />}
+        {tab === "webhooks" && <WebhooksTab inst={inst} />}
+        {tab === "knowledge" && <KnowledgeTab inst={inst} />}
       </Tabs>
     </>
   );
