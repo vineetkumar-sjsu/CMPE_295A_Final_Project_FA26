@@ -3,7 +3,9 @@ import { Link, useParams } from "react-router";
 
 import type { DeveloperAgent } from "../api/types";
 import { BuildStateBadge } from "../components/BuildStateBadge";
+import { CertificationReport } from "../components/CertificationReport";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { CertStateBadge } from "../components/TrustPanel";
 import { Badge, Card, EmptyState, PageHeader, Spinner } from "../components/ui";
 import {
   isBuilding,
@@ -79,6 +81,9 @@ export function DeveloperHomePage() {
                   Build
                 </th>
                 <th scope="col" className="px-3 py-2">
+                  Certification
+                </th>
+                <th scope="col" className="px-3 py-2">
                   Listed
                 </th>
               </tr>
@@ -121,6 +126,9 @@ export function DeveloperHomePage() {
                       )}
                     </td>
                     <td className="px-3 py-2">
+                      {newest ? <CertStateBadge state={newest.cert_state} /> : "—"}
+                    </td>
+                    <td className="px-3 py-2">
                       <ListedToggle agent={agent} />
                     </td>
                   </tr>
@@ -154,7 +162,7 @@ export function DeveloperHomePage() {
   );
 }
 
-/** `/developer/agents/:slug`: versions table (analytics and ratings are Phase 3). */
+/** `/developer/agents/:slug`: versions table with build and certification states (analytics and ratings are Phase 3). */
 export function DeveloperAgentPage() {
   const { slug } = useParams();
   const agent = useDevAgent(slug);
@@ -184,6 +192,9 @@ export function DeveloperAgentPage() {
                   Build
                 </th>
                 <th scope="col" className="px-3 py-2">
+                  Certification
+                </th>
+                <th scope="col" className="px-3 py-2">
                   Uploaded
                 </th>
               </tr>
@@ -203,6 +214,9 @@ export function DeveloperAgentPage() {
                   </td>
                   <td className="px-3 py-2">
                     <BuildStateBadge state={v.build_state} />
+                  </td>
+                  <td className="px-3 py-2">
+                    <CertStateBadge state={v.cert_state} />
                   </td>
                   <td className="px-3 py-2">{formatDateTime(v.created_at)}</td>
                 </tr>
@@ -251,7 +265,7 @@ function BuildLog({ versionId, building }: { versionId: string; building: boolea
   );
 }
 
-/** `/developer/versions/:id`: build state, live build log, capabilities (certification is P2). */
+/** `/developer/versions/:id`: build state, live build log, capabilities, certification report. */
 export function DeveloperVersionPage() {
   const { id } = useParams();
   const version = useDevVersion(id);
@@ -267,6 +281,7 @@ export function DeveloperVersionPage() {
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
             <BuildStateBadge state={v.build_state} />
+            <CertStateBadge state={v.cert_state} />
             <span>Uploaded {formatDateTime(v.created_at)}</span>
             {v.published_at && <span>· Published {formatDateTime(v.published_at)}</span>}
           </span>
@@ -290,13 +305,34 @@ export function DeveloperVersionPage() {
         </div>
       )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-        <Card aria-labelledby="log-heading">
-          <h2 id="log-heading" className="mb-2 flex items-center gap-2 text-lg font-semibold">
-            Build log{" "}
-            {building && <span className="text-sm font-normal text-gray-700">(updating)</span>}
-          </h2>
-          <BuildLog versionId={v.id} building={building} />
-        </Card>
+        <div className="min-w-0 space-y-6">
+          <Card aria-labelledby="cert-heading">
+            <h2 id="cert-heading" className="mb-3 flex items-center gap-2 text-lg font-semibold">
+              Certification
+              {(v.cert_state === "pending" || v.cert_state === "running") && (
+                <span className="text-sm font-normal text-gray-700">(updating)</span>
+              )}
+            </h2>
+            {v.certification ? (
+              <CertificationReport report={v.certification} />
+            ) : (
+              <p className="text-sm text-gray-800">
+                {v.cert_state === "not_required"
+                  ? "Internal versions skip certification."
+                  : v.cert_state === "pending"
+                    ? "Certification starts after the build succeeds."
+                    : "No certification report yet."}
+              </p>
+            )}
+          </Card>
+          <Card aria-labelledby="log-heading">
+            <h2 id="log-heading" className="mb-2 flex items-center gap-2 text-lg font-semibold">
+              Build log{" "}
+              {building && <span className="text-sm font-normal text-gray-700">(updating)</span>}
+            </h2>
+            <BuildLog versionId={v.id} building={building} />
+          </Card>
+        </div>
         <div className="space-y-6">
           <Card aria-labelledby="caps-heading">
             <h2 id="caps-heading" className="mb-2 text-lg font-semibold">

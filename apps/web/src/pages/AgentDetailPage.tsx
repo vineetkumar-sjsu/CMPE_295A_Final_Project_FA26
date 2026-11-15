@@ -4,10 +4,12 @@ import { trustBadge } from "../components/AgentCard";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { Markdown } from "../components/Markdown";
 import { PermissionList } from "../components/PermissionList";
+import { TrustPanel } from "../components/TrustPanel";
 import { Badge, Card, LinkButton, PageHeader, Spinner } from "../components/ui";
 import { useAgent } from "../features/catalog/hooks";
 import { useInstallations } from "../features/installations/hooks";
 import { formatDateTime, formatDuration, formatPricing, humanize, modeLabel } from "../lib/format";
+import { floorToolsIn, policyRuleTexts, toolNamesFromCapabilities } from "../lib/policy";
 
 export const MODE_EXPLANATIONS: Record<string, string> = {
   ready_to_use: "Works immediately with a demo sandbox business and recommended settings.",
@@ -24,6 +26,20 @@ export function AgentDetailPage() {
   const a = agent.data;
   const installation = installations.data?.items.find((i) => i.agent.slug === a.slug);
   const trust = trustBadge(a.trust);
+  const certified = a.trust?.cert_state === "passed" || a.trust?.cert_state === "failed";
+  const reportHref =
+    a.latest_version && certified
+      ? `/marketplace/${a.slug}/versions/${encodeURIComponent(a.latest_version.version)}/certification`
+      : null;
+  const floorTools = floorToolsIn(
+    toolNamesFromCapabilities(a.manifest.permissions.map((p) => p.capability)),
+  );
+  const defaultRules = a.manifest.default_policy
+    ? policyRuleTexts(
+        { ...a.manifest.default_policy, timezone: a.manifest.default_policy.timezone || "UTC" },
+        floorTools,
+      )
+    : floorTools.map((t) => `Always ask me before ${t} (platform rule)`);
 
   const action =
     a.installed || installation ? (
@@ -48,6 +64,7 @@ export function AgentDetailPage() {
             <span>by {a.publisher_name}</span>
             {a.latest_version && <span>· v{a.latest_version.version}</span>}
             <Badge tone="purple">{humanize(a.category)}</Badge>
+            {a.trust?.cert_state === "passed" && <Badge tone="green">✓ Certified</Badge>}
             <Badge tone={trust.tone}>{trust.label}</Badge>
             <span>· {formatPricing(a.latest_version?.pricing ?? a.manifest.pricing)}</span>
           </span>
@@ -86,6 +103,12 @@ export function AgentDetailPage() {
             </h2>
             <PermissionList permissions={a.manifest.permissions} />
           </Card>
+          <Card aria-labelledby="trust-heading">
+            <h2 id="trust-heading" className="mb-2 text-lg font-semibold">
+              Trust
+            </h2>
+            <TrustPanel trust={a.trust} reportHref={reportHref} />
+          </Card>
           <Card aria-labelledby="modes-heading">
             <h2 id="modes-heading" className="mb-2 text-lg font-semibold">
               Delivery modes
@@ -106,6 +129,21 @@ export function AgentDetailPage() {
             <p className="text-sm text-gray-800">
               Maximum run time: {formatDuration(a.manifest.resources.active_timeout_s)}
             </p>
+          </Card>
+          <Card aria-labelledby="policy-heading">
+            <h2 id="policy-heading" className="mb-2 text-lg font-semibold">
+              Default policy
+            </h2>
+            {defaultRules.length === 0 ? (
+              <p className="text-sm text-gray-800">No default limits or approvals.</p>
+            ) : (
+              <ul className="list-disc space-y-1 pl-5 text-sm text-gray-800">
+                {defaultRules.map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-2 text-xs text-gray-700">You can change it when you install.</p>
           </Card>
         </div>
       </div>

@@ -29,6 +29,9 @@ export const AREAS: AreaDef[] = [
       { to: "/installations", label: "Installations" },
       { to: "/runs", label: "Runs" },
       { to: "/approvals", label: "Approvals" },
+      { to: "/connections", label: "Connections" },
+      { to: "/usage", label: "Usage" },
+      { to: "/audit", label: "Audit log" },
     ],
   },
   {
