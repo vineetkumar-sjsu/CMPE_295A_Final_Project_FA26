@@ -106,6 +106,7 @@ export function PauseButton({ inst }: { inst: Installation }) {
     return (
       <>
         <Button
+          key="resume"
           variant="primary"
           disabled={setPaused.isPending}
           onClick={() => setPaused.mutate(false, { onSuccess: () => toast("Resumed") })}
@@ -119,6 +120,7 @@ export function PauseButton({ inst }: { inst: Installation }) {
   return (
     <>
       <Button
+        key="pause"
         onClick={() => {
           setPaused.reset();
           setConfirming(true);

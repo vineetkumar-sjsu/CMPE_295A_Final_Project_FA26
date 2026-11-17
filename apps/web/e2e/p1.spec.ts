@@ -29,6 +29,9 @@ test("P1: sign up → install support-triage (ready-to-use) → run → approve 
   await page.getByRole("checkbox", { name: /I allow Support Triage/ }).check();
   await expectAxeClean(page, "install wizard: permissions");
   await page.getByRole("button", { name: "Next" }).click();
+  // Policy step (P2; the agent can reply to tickets): keep the defaults.
+  await expect(page.getByRole("heading", { name: "Policy" })).toBeVisible();
+  await page.getByRole("button", { name: "Next" }).click();
   await expectAxeClean(page, "install wizard: review");
   await page.getByRole("button", { name: "Install" }).click();
 
@@ -79,6 +82,8 @@ test("P1: configurable install with settings", async ({ page }) => {
   await expectAxeClean(page, "install wizard: settings");
   await tickets.fill("3");
   await page.getByLabel(/Tone of the replies/).selectOption({ label: "formal" });
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("heading", { name: "Policy" })).toBeVisible();
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Install" }).click();
 

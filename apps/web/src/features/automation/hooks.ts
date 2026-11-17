@@ -120,6 +120,8 @@ export function useUploadDocument(installationId: string) {
         "/api/v1/installations/{installation_id}/knowledge/documents",
         {
           params: { path: { installation_id: installationId } },
+          // WORKAROUND: the generated multipart body type is `{file: string}`; the real body is
+          // the FormData returned by bodySerializer.
           body: { file: "" },
           bodySerializer: () => form,
         },
