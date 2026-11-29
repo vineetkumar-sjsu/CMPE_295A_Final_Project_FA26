@@ -104,6 +104,15 @@ def resolve_path(state: Any, path: str) -> Any:
     return cur
 
 
+def _contains(value: Any, needle: Any) -> bool:
+    """`contains` as in the test kit: a substring of a string or a partial match of a list item."""
+    if isinstance(value, str):
+        return isinstance(needle, str) and needle in value
+    if isinstance(value, list):
+        return any(_subset(needle, item) for item in value)
+    return False
+
+
 def _check_state(a: dict[str, Any], state: dict[str, Any]) -> str | None:
     value = resolve_path(state, str(a["path"]))
     if a.get("absent"):
@@ -112,7 +121,7 @@ def _check_state(a: dict[str, Any], state: dict[str, Any]) -> str | None:
         return "expected to exist"
     if "equals" in a and (value is _MISSING or value != a["equals"]):
         return f"expected {a['equals']!r}, got {None if value is _MISSING else value!r}"
-    if "contains" in a and (value is _MISSING or a["contains"] not in value):
+    if "contains" in a and not _contains(value, a["contains"]):
         return f"expected to contain {a['contains']!r}"
     if "length" in a and (
         value is _MISSING or not hasattr(value, "__len__") or len(value) != a["length"]
