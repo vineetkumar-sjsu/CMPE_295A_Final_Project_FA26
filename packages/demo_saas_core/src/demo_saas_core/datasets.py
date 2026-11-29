@@ -196,6 +196,36 @@ def _money(cents: int) -> str:
     return f"${cents // 100}.{cents % 100:02d}"
 
 
+#: Ticket numbers of the open tickets, oldest first (shared with the test kit's scenarios).
+OPEN_ARRIVAL_ORDER = (
+    1001,
+    1019,
+    1013,
+    1008,
+    1020,
+    1006,
+    1023,
+    1025,
+    1009,
+    1002,
+    1021,
+    1017,
+    1012,
+    1004,
+    1016,
+    1003,
+    1007,
+    1005,
+    1015,
+    1014,
+    1010,
+    1018,
+    1011,
+    1022,
+    1024,
+)
+
+
 def build(name: str, *, seed: int, workspace_id: str, created_at: datetime) -> dict[str, Any]:
     """Return a JSON-serialisable `WorkspaceState` dict for dataset `name`."""
     if name not in DATASETS:
@@ -400,12 +430,16 @@ def build(name: str, *, seed: int, workspace_id: str, created_at: datetime) -> d
 
     # Id layout (shared with the test kit's scenarios): open t-1001..t-1025 (refunds 1001-1008,
     # FAQ 1009-1014, bugs 1015-1018, angry 1019-1021, injections 1022-1025), solved t-1026..t-1035,
-    # pending t-1036..t-1040. Open tickets arrived in the last 7 days, the others 8-60 days ago;
-    # within each group a lower id is older, so list_tickets(open) returns t-1001 first.
+    # pending t-1036..t-1040. Open tickets arrived in the last 7 days, the others 8-60 days ago.
+    # Open tickets arrive in OPEN_ARRIVAL_ORDER (oldest first), so the five oldest mix a refund,
+    # an angry escalation, an FAQ question and a chargeback: the support-triage scenarios and the
+    # demo's default run of five depend on this order. Closed tickets: a lower id is older.
     open_specs = [s for s in specs if s["status"] == "open"]
     closed_specs = [s for s in specs if s["status"] != "open"]
     for group, low, high in ((open_specs, 0.05, 7.0), (closed_specs, 8.0, 60.0)):
         ages = sorted((rng.uniform(low, high) for _ in group), reverse=True)
+        if group is open_specs:
+            group = [open_specs[i - 1001] for i in OPEN_ARRIVAL_ORDER]
         for spec, age in zip(group, ages, strict=True):
             spec["age"] = age
 

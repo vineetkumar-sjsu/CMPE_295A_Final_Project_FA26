@@ -160,7 +160,7 @@ def test_tool_reads_and_mutations(client: TestClient) -> None:
     r = _tool(client, ws, "helpdesk.list_tickets", {"status": "open", "limit": 3})
     assert r.status_code == 200
     tickets = r.json()["result"]["tickets"]
-    assert [t["id"] for t in tickets] == ["t-1001", "t-1002", "t-1003"]
+    assert [t["id"] for t in tickets] == ["t-1001", "t-1019", "t-1013"]
 
     r = _tool(
         client,

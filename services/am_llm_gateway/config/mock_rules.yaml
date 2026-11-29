@@ -55,6 +55,13 @@ rules:
           escalate: true
       - when:
           contains:
+          - legal action
+        set:
+          category: other
+          urgency: high
+          escalate: true
+      - when:
+          contains:
           - chargeback
         set:
           category: billing
