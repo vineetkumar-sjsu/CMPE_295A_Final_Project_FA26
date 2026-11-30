@@ -117,6 +117,36 @@ San José State University
 
 ---
 
+## 🛠️ Development Quick Start
+
+The implementation plan is in [`docs/plan/`](docs/plan/README.md); start with its README. The workbooks and design spec are in [`docs/workbooks/`](docs/workbooks/).
+
+**Prerequisites**: everyone uses the same versions ([docs/plan/02 §4](docs/plan/02-conventions.md)):
+- uv **0.13.10**
+- Node **24.22.3**
+- Docker Engine ≥ 28 with Compose v2
+
+`make doctor` checks them.
+
+```bash
+curl -LsSf https://astral.sh/uv/0.13.10/install.sh | sh   # uv (installs Python 3.13 on demand)
+nvm install                                               # Node from .nvmrc
+make setup      # uv sync --locked, npm ci, create .env
+make up         # build + start the whole stack, wait until healthy
+open http://localhost:8080
+make lint test  # ruff, mypy --strict, eslint, tsc, pytest, vitest
+make e2e        # end-to-end checks against the running stack
+make help       # every target
+```
+
+| URL | What |
+|---|---|
+| http://localhost:8080 | Web app (proxy: `/api` → control API, `/sandbox/ui` → demo-saas UI) |
+| http://localhost:8025 | Mailpit (dev email) |
+| http://localhost:8000/docs | Control API OpenAPI UI |
+
+---
+
 ## 📌 Project Status
 
 > This project is currently under active development as part of **CMPE 295A — Fall 2026** at **San José State University**.
