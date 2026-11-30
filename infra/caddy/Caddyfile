@@ -1,0 +1,27 @@
+# Dev edge proxy (owner: VK). Routes per docs/plan/01 §1. Staging uses Traefik with the same routes.
+{
+	auto_https off
+	admin off
+}
+
+:80 {
+	handle /api/* {
+		reverse_proxy control-api:8000 {
+			flush_interval -1    # stream SSE immediately
+		}
+	}
+	handle /hooks/* {
+		reverse_proxy control-api:8000
+	}
+	handle /.well-known/agents/* {
+		reverse_proxy control-api:8000
+	}
+	# Only demo-saas's read-only UI is public; /admin/v1 and /tools/v1 stay internal.
+	handle /sandbox/ui/* {
+		uri strip_prefix /sandbox
+		reverse_proxy demo-saas:8400
+	}
+	handle {
+		reverse_proxy web:5173
+	}
+}

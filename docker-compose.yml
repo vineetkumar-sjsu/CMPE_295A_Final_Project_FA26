@@ -1,0 +1,155 @@
+# Dev/CI stack (owner: VK). Staging uses the Helm chart (docs/plan/01 §2.1).
+name: am
+
+x-python-service: &python-service
+  env_file: .env
+  restart: unless-stopped
+  networks: [platform]
+  volumes:
+    - am-data:/data
+
+x-healthcheck: &http-health
+  interval: 5s
+  timeout: 3s
+  retries: 30
+  start_period: 5s
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg16-trixie@sha256:c28c0b700f3f1b5eec14082b31ad6e7c8a566d14386323609c615315e7c0ffc8
+    environment:
+      POSTGRES_USER: am
+      POSTGRES_PASSWORD: am
+      POSTGRES_DB: am
+    volumes:
+      - am-pg:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${AM_HOST_PG_PORT:-5432}:5432"
+    networks: [platform]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U am -d am"]
+      <<: *http-health
+
+  control-api:
+    <<: *python-service
+    build: &build
+      context: .
+      dockerfile: infra/docker/python-service.Dockerfile
+      args: {PACKAGE: am-control}
+    image: am/control-api:dev
+    command: ["python", "-m", "am_control.api"]
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      <<: *http-health
+
+  worker:
+    <<: *python-service
+    image: am/control-api:dev
+    command: ["python", "-m", "am_control.worker"]
+    depends_on:
+      control-api: {condition: service_healthy}
+
+  broker:
+    <<: *python-service
+    container_name: am-broker            # fixed: runtime connects it to per-run networks (P2)
+    build:
+      <<: *build
+      args: {PACKAGE: am-broker}
+    image: am/broker:dev
+    command: ["python", "-m", "am_broker"]
+    networks: [platform, agents]
+    ports: ["127.0.0.1:8100:8100", "127.0.0.1:8101:8101"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/healthz')"]
+      <<: *http-health
+
+  runtime:
+    <<: *python-service
+    build:
+      context: .
+      dockerfile: infra/docker/runtime.Dockerfile
+    image: am/runtime:dev
+    command: ["python", "-m", "am_runtime"]
+    user: "0:0"                          # needs the Docker socket (root:docker 0660); documented exception
+    volumes:
+      - am-data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports: ["127.0.0.1:8200:8200"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8200/healthz')"]
+      <<: *http-health
+
+  llm-gateway:
+    <<: *python-service
+    build:
+      <<: *build
+      args: {PACKAGE: am-llm-gateway}
+    image: am/llm-gateway:dev
+    command: ["python", "-m", "am_llm_gateway"]
+    ports: ["127.0.0.1:8300:8300"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8300/healthz')"]
+      <<: *http-health
+
+  demo-saas:
+    <<: *python-service
+    build:
+      <<: *build
+      args: {PACKAGE: am-demo-saas}
+    image: am/demo-saas:dev
+    command: ["python", "-m", "am_demo_saas"]
+    ports: ["127.0.0.1:8400:8400"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8400/healthz')"]
+      <<: *http-health
+
+  web:
+    image: node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+    working_dir: /app
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npm run dev -- --host 0.0.0.0 --port 5173"]
+    volumes:
+      - ./apps/web:/app
+      - web-node-modules:/app/node_modules
+    networks: [platform]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5173/"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 20s
+
+  proxy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+    ports: ["${AM_HOST_PROXY_PORT:-8080}:80"]
+    networks: [platform]
+    depends_on: [control-api, web, demo-saas]
+
+  registry:
+    image: registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+    volumes:
+      - am-registry:/var/lib/registry
+    ports: ["127.0.0.1:5001:5000"]
+    networks: [platform]
+
+  mailpit:
+    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    ports: ["127.0.0.1:8025:8025"]
+    networks: [platform]
+
+networks:
+  platform:
+    name: am-platform
+  agents:
+    name: am-agents            # explicit name: the runtime attaches agent containers by this name
+    internal: true
+
+volumes:
+  am-pg:
+  am-data:
+  am-registry:
+  web-node-modules:
