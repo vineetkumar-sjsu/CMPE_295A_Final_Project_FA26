@@ -69,8 +69,14 @@ extend-exclude = ["apps", "docs", "agents/*/dist"]
 select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "S", "RUF"]
 ignore = ["S101", "S104"]   # asserts in tests; services bind 0.0.0.0 inside containers
 
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's dependency/parameter markers are designed to be used as argument defaults.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.File", "fastapi.Header",
+                          "fastapi.Body", "fastapi.Form"]
+
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S105", "S106"]
+"**/tests/**" = ["S105", "S106", "S107", "S311", "S603", "S607", "S608"]
+"services/am_control/src/am_control/migrations/versions/*" = ["E501"]  # normative DDL (03)
 
 [tool.mypy]
 python_version = "3.13"
@@ -81,7 +87,8 @@ explicit_package_bases = true
 exclude = ["/tests/", "^tests/", "^apps/", "^agents/"]
 
 [[tool.mypy.overrides]]
-module = ["docker.*", "kubernetes.*", "croniter.*", "pgvector.*", "testcontainers.*"]
+module = ["docker.*", "kubernetes.*", "croniter.*", "pgvector.*", "testcontainers.*",
+          "jsonschema.*", "agentmkt_testkit.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

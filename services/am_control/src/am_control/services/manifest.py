@@ -15,7 +15,12 @@ from am_control.services.catalog_tools import Catalog
 
 LLM_PROFILES = ("fast", "smart", "local", "mock")
 CATEGORIES = ("support", "pricing", "finance", "marketing", "analytics", "operations", "other")
-DEFAULT_RESOURCES = {"cpu": 0.5, "memory_mb": 512, "active_timeout_s": 600, "max_input_wait_s": 86400}
+DEFAULT_RESOURCES = {
+    "cpu": 0.5,
+    "memory_mb": 512,
+    "active_timeout_s": 600,
+    "max_input_wait_s": 86400,
+}
 
 
 class ManifestInvalid(Exception):
@@ -29,8 +34,10 @@ def _am_manifest() -> Any | None:
         import am_manifest
     except ImportError:  # pragma: no cover
         return None
-    if all(hasattr(am_manifest, n) for n in ("parse_manifest", "validate_manifest",
-                                             "derive_capabilities")):
+    if all(
+        hasattr(am_manifest, n)
+        for n in ("parse_manifest", "validate_manifest", "derive_capabilities")
+    ):
         return am_manifest
     return None
 
@@ -54,7 +61,9 @@ def parse_and_validate(
         except lib.ManifestError as exc:
             raise ManifestInvalid(list(exc.errors)) from exc
         caps = list(lib.derive_capabilities(manifest))
-        data = manifest.model_dump(mode="json") if hasattr(manifest, "model_dump") else dict(manifest)
+        data = (
+            manifest.model_dump(mode="json") if hasattr(manifest, "model_dump") else dict(manifest)
+        )
         return data, caps
     return _fallback(text, catalog, bundle_files=bundle_files, platform_phase=platform_phase)
 
@@ -85,26 +94,41 @@ def _fallback(
     except yaml.YAMLError as exc:
         raise ManifestInvalid([{"path": "", "code": "MANIFEST_YAML", "message": str(exc)}]) from exc
     if not isinstance(raw, dict):
-        raise ManifestInvalid([{"path": "", "code": "MANIFEST_YAML",
-                                "message": "manifest must be a mapping"}])
+        raise ManifestInvalid(
+            [{"path": "", "code": "MANIFEST_YAML", "message": "manifest must be a mapping"}]
+        )
     m = copy.deepcopy(raw)
     if m.get("schema_version") != 1:
         err("/schema_version", "UNSUPPORTED_SCHEMA_VERSION", "schema_version must be 1")
-    for key in ("slug", "name", "version", "summary", "description", "category",
-                "entrypoint_module", "modes"):
+    for key in (
+        "slug",
+        "name",
+        "version",
+        "summary",
+        "description",
+        "category",
+        "entrypoint_module",
+        "modes",
+    ):
         if key not in m:
             err(f"/{key}", "MANIFEST_SCHEMA", f"'{key}' is a required property")
     slug = m.get("slug")
-    if slug is not None and not (isinstance(slug, str) and re.fullmatch(r"[a-z][a-z0-9-]{2,62}", slug)):
+    if slug is not None and not (
+        isinstance(slug, str) and re.fullmatch(r"[a-z][a-z0-9-]{2,62}", slug)
+    ):
         err("/slug", "MANIFEST_SCHEMA", "slug must match ^[a-z][a-z0-9-]{2,62}$")
     version = m.get("version")
-    if version is not None and not (isinstance(version, str) and re.fullmatch(r"\d+\.\d+\.\d+", version)):
+    if version is not None and not (
+        isinstance(version, str) and re.fullmatch(r"\d+\.\d+\.\d+", version)
+    ):
         err("/version", "MANIFEST_SCHEMA", "version must be MAJOR.MINOR.PATCH")
     if m.get("category") is not None and m.get("category") not in CATEGORIES:
         err("/category", "MANIFEST_SCHEMA", "unknown category")
     modes = m.get("modes") or []
-    if not isinstance(modes, list) or not modes or any(
-        x not in ("ready_to_use", "configurable") for x in modes
+    if (
+        not isinstance(modes, list)
+        or not modes
+        or any(x not in ("ready_to_use", "configurable") for x in modes)
     ):
         err("/modes", "MANIFEST_SCHEMA", "modes must be a non-empty subset of the delivery modes")
         modes = []
@@ -125,12 +149,16 @@ def _fallback(
             err(f"/permissions/tools/{i}", "UNKNOWN_TOOL", f"unknown tool {t}")
         elif tool is not None and tool.phase > platform_phase:
             err(f"/permissions/tools/{i}", "TOOL_NOT_AVAILABLE", f"{t} needs phase {tool.phase}")
-    m.setdefault("configuration_schema", {"type": "object", "additionalProperties": False,
-                                          "properties": {}})
+    m.setdefault(
+        "configuration_schema", {"type": "object", "additionalProperties": False, "properties": {}}
+    )
     has_rtu = "ready_to_use" in m and m["ready_to_use"] is not None
     if ("ready_to_use" in modes) != has_rtu:
-        err("/ready_to_use", "MODE_SECTION_MISMATCH",
-            "ready_to_use section must be present iff ready_to_use is a mode")
+        err(
+            "/ready_to_use",
+            "MODE_SECTION_MISMATCH",
+            "ready_to_use section must be present iff ready_to_use is a mode",
+        )
     if not has_rtu:
         m["ready_to_use"] = None
     else:

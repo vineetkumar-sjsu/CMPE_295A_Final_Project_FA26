@@ -28,8 +28,12 @@ log = structlog.get_logger()
 router = APIRouter(prefix="/api/v1", tags=["catalog"])
 
 CATEGORY_TITLES = {
-    "support": "Customer support", "pricing": "Pricing", "finance": "Finance & invoicing",
-    "marketing": "Marketing", "analytics": "Analytics", "operations": "Operations",
+    "support": "Customer support",
+    "pricing": "Pricing",
+    "finance": "Finance & invoicing",
+    "marketing": "Marketing",
+    "analytics": "Analytics",
+    "operations": "Operations",
     "other": "Other",
 }
 
@@ -56,27 +60,44 @@ def _decode(cursor: str) -> list[Any]:
             raise ValueError
         return value
     except ValueError as exc:
-        raise ApiError(422, "VALIDATION_ERROR", "Invalid cursor",
-                       {"errors": [{"path": "/cursor", "message": "invalid cursor"}]}) from exc
+        raise ApiError(
+            422,
+            "VALIDATION_ERROR",
+            "Invalid cursor",
+            {"errors": [{"path": "/cursor", "message": "invalid cursor"}]},
+        ) from exc
 
 
 async def _installed_agent_ids(session: AsyncSession, tenant_id: uuid.UUID) -> set[uuid.UUID]:
     rows = await session.execute(
-        select(m.Installation.agent_id).where(m.Installation.tenant_id == tenant_id,
-                                              m.Installation.deleted_at.is_(None),
-                                              m.Installation.purpose == "standard"))
+        select(m.Installation.agent_id).where(
+            m.Installation.tenant_id == tenant_id,
+            m.Installation.deleted_at.is_(None),
+            m.Installation.purpose == "standard",
+        )
+    )
     return {r[0] for r in rows.all()}
 
 
 def _summary(row: _Row, installed: set[uuid.UUID]) -> pub.AgentSummary:
     v = row.version
     return pub.AgentSummary(
-        id=row.agent.id, slug=row.agent.slug, name=row.agent.name, summary=row.agent.summary,
-        category=row.agent.category, publisher_name=row.publisher,
+        id=row.agent.id,
+        slug=row.agent.slug,
+        name=row.agent.name,
+        summary=row.agent.summary,
+        category=row.agent.category,
+        publisher_name=row.publisher,
         latest_version=pub.LatestVersionSummary(
-            id=v.id, version=v.version, modes=v.modes,  # type: ignore[arg-type]
-            pricing=pricing(v.manifest), published_at=v.published_at or v.created_at),
-        trust=trust_summary(v, row.report), rating_avg=None, rating_count=0,
+            id=v.id,
+            version=v.version,
+            modes=v.modes,
+            pricing=pricing(v.manifest),
+            published_at=v.published_at or v.created_at,
+        ),
+        trust=trust_summary(v, row.report),
+        rating_avg=None,
+        rating_count=0,
         installed=row.agent.id in installed,
     )
 
@@ -105,16 +126,24 @@ async def list_agents(
         except (UpstreamError, IndexError, KeyError):
             log.warning("catalog.embed_failed")  # degrade to keyword search
     sim_col: Any = (
-        (1 - m.AgentVersion.search_embedding.cosine_distance(qvec)) if qvec is not None
+        (1 - m.AgentVersion.search_embedding.cosine_distance(qvec))
+        if qvec is not None
         else literal(0.0)
     )
     stmt = (
-        select(m.Agent, m.AgentVersion, m.User.display_name, m.CertificationReport,
-               rank_col.label("rank"), sim_col.label("sim"))
+        select(
+            m.Agent,
+            m.AgentVersion,
+            m.User.display_name,
+            m.CertificationReport,
+            rank_col.label("rank"),
+            sim_col.label("sim"),
+        )
         .join(m.AgentVersion, m.AgentVersion.id == m.Agent.latest_version_id)
         .join(m.User, m.User.id == m.Agent.publisher_user_id)
-        .outerjoin(m.CertificationReport,
-                   m.CertificationReport.agent_version_id == m.AgentVersion.id)
+        .outerjoin(
+            m.CertificationReport, m.CertificationReport.agent_version_id == m.AgentVersion.id
+        )
     )
     if not (include_unlisted and principal.is_admin):
         stmt = stmt.where(m.Agent.listed.is_(True))
@@ -123,12 +152,18 @@ async def list_agents(
     if pricing_model:
         stmt = stmt.where(m.AgentVersion.manifest["pricing"]["model"].astext == pricing_model)
     if mode:
-        stmt = stmt.where(m.AgentVersion.modes.any(mode))
+        stmt = stmt.where(m.AgentVersion.modes.contains([mode]))
     if tsq is not None and qvec is None:
         stmt = stmt.where(m.Agent.search_tsv.op("@@")(tsq))
     rows = [
-        _Row(agent=a, version=v, publisher=name, report=r, rank=float(rank or 0),
-             similarity=float(sim or 0))
+        _Row(
+            agent=a,
+            version=v,
+            publisher=name,
+            report=r,
+            rank=float(rank or 0),
+            similarity=float(sim or 0),
+        )
         for a, v, name, r, rank, sim in (await session.execute(stmt)).all()
     ]
     if qvec is not None:
@@ -140,7 +175,9 @@ async def list_agents(
         max_rank = max((r.rank for r in rows), default=0.0) or 1.0
         for r in rows:
             search = 0.6 * r.similarity + 0.4 * (r.rank / max_rank)
-            reliability = float(r.report.pass_k) if r.report and r.report.pass_k is not None else 0.0
+            reliability = (
+                float(r.report.pass_k) if r.report and r.report.pass_k is not None else 0.0
+            )
             r.score = 0.8 * search + 0.2 * reliability
     else:
         for r in rows:
@@ -166,19 +203,23 @@ async def list_agents(
     page = rows[:limit]
     next_cursor = _encode(key(page[-1])) if len(rows) > limit and page else None
     installed = await _installed_agent_ids(session, principal.tenant_id)
-    return pub.AgentSummaryPage(items=[_summary(r, installed) for r in page],
-                                next_cursor=next_cursor)
+    return pub.AgentSummaryPage(
+        items=[_summary(r, installed) for r in page], next_cursor=next_cursor
+    )
 
 
 async def _agent_row(session: AsyncSession, slug: str, principal: Principal) -> _Row:
-    row = (await session.execute(
-        select(m.Agent, m.AgentVersion, m.User.display_name, m.CertificationReport)
-        .join(m.AgentVersion, m.AgentVersion.id == m.Agent.latest_version_id)
-        .join(m.User, m.User.id == m.Agent.publisher_user_id)
-        .outerjoin(m.CertificationReport,
-                   m.CertificationReport.agent_version_id == m.AgentVersion.id)
-        .where(m.Agent.slug == slug)
-    )).first()
+    row = (
+        await session.execute(
+            select(m.Agent, m.AgentVersion, m.User.display_name, m.CertificationReport)
+            .join(m.AgentVersion, m.AgentVersion.id == m.Agent.latest_version_id)
+            .join(m.User, m.User.id == m.Agent.publisher_user_id)
+            .outerjoin(
+                m.CertificationReport, m.CertificationReport.agent_version_id == m.AgentVersion.id
+            )
+            .where(m.Agent.slug == slug)
+        )
+    ).first()
     if row is None:
         raise ApiError(404, "NOT_FOUND", "Agent not found")
     agent = row[0]
@@ -189,37 +230,65 @@ async def _agent_row(session: AsyncSession, slug: str, principal: Principal) -> 
 
 
 @router.get("/catalog/agents/{slug}", response_model=pub.AgentDetail)
-async def get_agent(slug: str, principal: Principal = Depends(current_user),
-                    c: AppContext = Depends(ctx),
-                    session: AsyncSession = Depends(db)) -> pub.AgentDetail:
+async def get_agent(
+    slug: str,
+    principal: Principal = Depends(current_user),
+    c: AppContext = Depends(ctx),
+    session: AsyncSession = Depends(db),
+) -> pub.AgentDetail:
     row = await _agent_row(session, slug, principal)
-    versions = (await session.execute(
-        select(m.AgentVersion).where(m.AgentVersion.agent_id == row.agent.id)
-        .order_by(m.AgentVersion.created_at.desc(), m.AgentVersion.id.desc())
-    )).scalars().all()
+    versions = (
+        (
+            await session.execute(
+                select(m.AgentVersion)
+                .where(m.AgentVersion.agent_id == row.agent.id)
+                .order_by(m.AgentVersion.created_at.desc(), m.AgentVersion.id.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
     privileged = principal.is_admin or row.agent.publisher_user_id == principal.user.id
     visible = [v for v in versions if privileged or installable(v, c.settings.platform_phase)]
     installed = await _installed_agent_ids(session, principal.tenant_id)
     summary = _summary(row, installed)
     return pub.AgentDetail(
-        **summary.model_dump(), description=row.agent.description,
-        versions=[pub.AgentVersionListItem(id=v.id, version=v.version, published_at=v.published_at,
-                                           build_state=v.build_state, cert_state=v.cert_state)
-                  for v in visible],
+        **summary.model_dump(),
+        description=row.agent.description,
+        versions=[
+            pub.AgentVersionListItem(
+                id=v.id,
+                version=v.version,
+                published_at=v.published_at,
+                build_state=v.build_state,
+                cert_state=v.cert_state,
+            )
+            for v in visible
+        ],
         manifest=manifest_view(row.version, c.catalog),
     )
 
 
-@router.get("/catalog/agents/{slug}/versions/{version}/certification",
-            response_model=pub.CertificationReport)
-async def get_certification(slug: str, version: str, principal: Principal = Depends(current_user),
-                            session: AsyncSession = Depends(db)) -> pub.CertificationReport:
-    row = (await session.execute(
-        select(m.Agent, m.AgentVersion, m.CertificationReport)
-        .join(m.AgentVersion, m.AgentVersion.agent_id == m.Agent.id)
-        .join(m.CertificationReport, m.CertificationReport.agent_version_id == m.AgentVersion.id)
-        .where(m.Agent.slug == slug, m.AgentVersion.version == version)
-    )).first()
+@router.get(
+    "/catalog/agents/{slug}/versions/{version}/certification",
+    response_model=pub.CertificationReport,
+)
+async def get_certification(
+    slug: str,
+    version: str,
+    principal: Principal = Depends(current_user),
+    session: AsyncSession = Depends(db),
+) -> pub.CertificationReport:
+    row = (
+        await session.execute(
+            select(m.Agent, m.AgentVersion, m.CertificationReport)
+            .join(m.AgentVersion, m.AgentVersion.agent_id == m.Agent.id)
+            .join(
+                m.CertificationReport, m.CertificationReport.agent_version_id == m.AgentVersion.id
+            )
+            .where(m.Agent.slug == slug, m.AgentVersion.version == version)
+        )
+    ).first()
     if row is None:
         raise ApiError(404, "NOT_FOUND", "Certification report not found")
     agent, _, report = row
@@ -228,32 +297,54 @@ async def get_certification(slug: str, version: str, principal: Principal = Depe
         raise ApiError(404, "NOT_FOUND", "Certification report not found")
     trials = None
     if owner:
-        trials = list((await session.execute(
-            select(m.CertificationTrial).where(m.CertificationTrial.report_id == report.id)
-            .order_by(m.CertificationTrial.scenario_name, m.CertificationTrial.trial)
-        )).scalars().all())
+        trials = list(
+            (
+                await session.execute(
+                    select(m.CertificationTrial)
+                    .where(m.CertificationTrial.report_id == report.id)
+                    .order_by(m.CertificationTrial.scenario_name, m.CertificationTrial.trial)
+                )
+            )
+            .scalars()
+            .all()
+        )
     return certification_view(report, trials)
 
 
 @router.get("/catalog/categories", response_model=pub.CategoryList)
-async def categories(principal: Principal = Depends(current_user),
-                     session: AsyncSession = Depends(db)) -> pub.CategoryList:
-    counts = dict((await session.execute(
-        select(m.Agent.category, func.count()).where(m.Agent.listed.is_(True),
-                                                     m.Agent.latest_version_id.is_not(None))
-        .group_by(m.Agent.category)
-    )).all())
-    return pub.CategoryList(items=[pub.Category(id=k, title=t, agent_count=int(counts.get(k, 0)))
-                                   for k, t in CATEGORY_TITLES.items()])
+async def categories(
+    principal: Principal = Depends(current_user), session: AsyncSession = Depends(db)
+) -> pub.CategoryList:
+    counts = dict(
+        (
+            await session.execute(
+                select(m.Agent.category, func.count())
+                .where(m.Agent.listed.is_(True), m.Agent.latest_version_id.is_not(None))
+                .group_by(m.Agent.category)
+            )
+        ).all()
+    )
+    return pub.CategoryList(
+        items=[
+            pub.Category(id=k, title=t, agent_count=int(counts.get(k, 0)))
+            for k, t in CATEGORY_TITLES.items()
+        ]
+    )
 
 
 @router.get("/tools", response_model=pub.ToolDescriptorViewList)
-async def tools(principal: Principal = Depends(current_user),
-                c: AppContext = Depends(ctx)) -> pub.ToolDescriptorViewList:
+async def tools(
+    principal: Principal = Depends(current_user), c: AppContext = Depends(ctx)
+) -> pub.ToolDescriptorViewList:
     items = [
-        pub.ToolDescriptorView(name=t.name, title=t.title, description=t.description,
-                               risk=t.risk, side_effect=t.side_effect,  # type: ignore[arg-type]
-                               connector=t.connector)
+        pub.ToolDescriptorView(
+            name=t.name,
+            title=t.title,
+            description=t.description,
+            risk=t.risk,
+            side_effect=t.side_effect,
+            connector=t.connector,
+        )
         for t in sorted(c.catalog.tools.values(), key=lambda t: t.name)
     ]
     return pub.ToolDescriptorViewList(items=items)

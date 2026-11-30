@@ -39,8 +39,9 @@ class _Base:
     def __init__(self, base_url: str, token: str, timeout_s: float = 10.0) -> None:
         self.http = InternalClient(base_url, token, timeout_s=timeout_s)
 
-    async def _call(self, method: str, path: str, *, idempotent: bool | None = None,
-                    **kw: Any) -> httpx.Response:
+    async def _call(
+        self, method: str, path: str, *, idempotent: bool | None = None, **kw: Any
+    ) -> httpx.Response:
         try:
             r = await self.http.request(method, path, idempotent=idempotent, **kw)
         except httpx.HTTPError as exc:
@@ -61,7 +62,7 @@ class BrokerClient(_Base):
         return data
 
     async def encrypt_secret(self, body: dict[str, Any]) -> dict[str, Any]:
-        """POST /internal/v1/secrets. 422 LIVE_KEY_NOT_ALLOWED/VALIDATION_ERROR raise UpstreamError."""
+        """POST /internal/v1/secrets; 422 LIVE_KEY_NOT_ALLOWED / VALIDATION_ERROR raise."""
         r = await self._call("POST", "/internal/v1/secrets", idempotent=False, json=body)
         data: dict[str, Any] = r.json()
         return data
@@ -97,8 +98,12 @@ class RuntimeClient(_Base):
         return data
 
     async def stop_container(self, ref: str, grace_s: int = 10) -> None:
-        await self._call("POST", f"/internal/v1/containers/{ref}/stop", idempotent=True,
-                         json={"grace_s": grace_s})
+        await self._call(
+            "POST",
+            f"/internal/v1/containers/{ref}/stop",
+            idempotent=True,
+            json={"grace_s": grace_s},
+        )
 
     async def delete_container(self, ref: str) -> None:
         try:
@@ -131,8 +136,12 @@ class DemoSaasClient(_Base):
         return data
 
     async def set_webhook(self, workspace_id: str, url: str, secret: str) -> None:
-        await self._call("PUT", f"/admin/v1/workspaces/{workspace_id}/webhook", idempotent=True,
-                         json={"url": url, "secret": secret})
+        await self._call(
+            "PUT",
+            f"/admin/v1/workspaces/{workspace_id}/webhook",
+            idempotent=True,
+            json={"url": url, "secret": secret},
+        )
 
     async def dataset_documents(self, dataset: str) -> list[dict[str, Any]]:
         r = await self._call("GET", f"/admin/v1/datasets/{dataset}/documents")
@@ -149,13 +158,19 @@ class LlmGatewayClient(_Base):
         return vectors
 
     async def put_mock_rules(self, run_id: str, rules: list[dict[str, Any]]) -> None:
-        await self._call("PUT", f"/internal/v1/mock-rules/runs/{run_id}", idempotent=True,
-                         json={"rules": rules})
+        await self._call(
+            "PUT", f"/internal/v1/mock-rules/runs/{run_id}", idempotent=True, json={"rules": rules}
+        )
 
 
 class Clients:
-    def __init__(self, broker: BrokerClient, runtime: RuntimeClient, demo_saas: DemoSaasClient,
-                 llm: LlmGatewayClient) -> None:
+    def __init__(
+        self,
+        broker: BrokerClient,
+        runtime: RuntimeClient,
+        demo_saas: DemoSaasClient,
+        llm: LlmGatewayClient,
+    ) -> None:
         self.broker = broker
         self.runtime = runtime
         self.demo_saas = demo_saas

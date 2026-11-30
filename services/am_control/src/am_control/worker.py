@@ -25,17 +25,21 @@ log = structlog.get_logger()
 
 def build_context(settings: Settings) -> AppContext:
     engine = make_engine(settings.database_url, settings.db_pool_size, settings.db_max_overflow)
-    return AppContext(settings=settings, sessionmaker=make_sessionmaker(engine),
-                      clients=Clients.from_settings(settings),
-                      catalog=load_catalog(settings.tool_catalog_path))
+    return AppContext(
+        settings=settings,
+        sessionmaker=make_sessionmaker(engine),
+        clients=Clients.from_settings(settings),
+        catalog=load_catalog(settings.tool_catalog_path),
+    )
 
 
-async def _loop(name: str, interval: float, fn: Callable[[], Awaitable[object]],
-                stop: asyncio.Event) -> None:
+async def _loop(
+    name: str, interval: float, fn: Callable[[], Awaitable[object]], stop: asyncio.Event
+) -> None:
     while not stop.is_set():
         try:
             await fn()
-        except Exception:  # noqa: BLE001 - keep the loop alive
+        except Exception:
             log.exception("worker.loop_failed", loop=name)
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), interval)
@@ -60,19 +64,29 @@ async def run(settings: Settings, stop: asyncio.Event | None = None) -> None:
     stop = stop or asyncio.Event()
     await _wait_for_control_api(settings, stop)
     c = build_context(settings)
-    runner = JobRunner(c.sessionmaker, build_handlers(c), concurrency=settings.worker_concurrency,
-                       lease_s=settings.job_lease_s, renew_s=settings.job_renew_s)
+    runner = JobRunner(
+        c.sessionmaker,
+        build_handlers(c),
+        concurrency=settings.worker_concurrency,
+        lease_s=settings.job_lease_s,
+        renew_s=settings.job_renew_s,
+    )
     reconciler = Reconciler(c)
     tasks = [
         asyncio.create_task(runner.run_forever(stop)),
-        asyncio.create_task(_loop("reconciler", settings.reconcile_interval_s, reconciler.tick,
-                                  stop)),
-        asyncio.create_task(_loop("maintenance", settings.maintenance_interval_s,
-                                  lambda: run_maintenance(c), stop)),
+        asyncio.create_task(
+            _loop("reconciler", settings.reconcile_interval_s, reconciler.tick, stop)
+        ),
+        asyncio.create_task(
+            _loop("maintenance", settings.maintenance_interval_s, lambda: run_maintenance(c), stop)
+        ),
     ]
     if settings.platform_phase >= 2:
-        tasks.append(asyncio.create_task(
-            _loop("scheduler", settings.scheduler_interval_s, lambda: fire_due(c), stop)))
+        tasks.append(
+            asyncio.create_task(
+                _loop("scheduler", settings.scheduler_interval_s, lambda: fire_due(c), stop)
+            )
+        )
     log.info("worker.started", worker_id=runner.worker_id)
     await stop.wait()
     await asyncio.wait(tasks, timeout=15)

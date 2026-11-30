@@ -26,7 +26,7 @@ from am_control.settings import Settings
 SESSION_COOKIE = "am_session"
 CSRF_COOKIE = "am_csrf"
 CSRF_HEADER = "X-CSRF-Token"
-API_TOKEN_PREFIX = "amp_"
+API_TOKEN_PREFIX = "amp_"  # noqa: S105 (a prefix, not a secret)
 _BASE62 = string.ascii_letters + string.digits
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
@@ -156,7 +156,7 @@ async def _from_cookie(session: AsyncSession, raw: str, request: Request) -> Pri
 async def optional_user(request: Request, session: AsyncSession = Depends(db)) -> Principal | None:
     auth = request.headers.get("authorization", "")
     if auth.startswith("Bearer "):
-        principal = await _from_bearer(session, auth[len("Bearer "):].strip())
+        principal = await _from_bearer(session, auth[len("Bearer ") :].strip())
         if principal is None:
             raise ApiError(401, "UNAUTHENTICATED", "Invalid API token")
         return principal

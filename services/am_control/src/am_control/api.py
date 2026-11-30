@@ -25,8 +25,9 @@ def main() -> None:
         await app.state.ctx.sessionmaker.kw["bind"].dispose()
 
     asyncio.run(_seed())
-    uvicorn.run(app, host="0.0.0.0", port=settings.port, log_config=None,
-                timeout_graceful_shutdown=10)
+    uvicorn.run(
+        app, host="0.0.0.0", port=settings.port, log_config=None, timeout_graceful_shutdown=10
+    )
 
 
 if __name__ == "__main__":

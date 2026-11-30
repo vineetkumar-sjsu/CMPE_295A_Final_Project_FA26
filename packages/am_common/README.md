@@ -6,4 +6,4 @@ Spec: see `docs/plan/` (start with README.md).
 
 ## Implementation decisions
 
-_Record choices the plan leaves open here (docs/plan/README.md rule 4)._
+- No changes were needed in P1/P2: services build on `create_base_app`, `ApiError`, `InternalClient` and `internal_token_dependency` as committed in the scaffold.

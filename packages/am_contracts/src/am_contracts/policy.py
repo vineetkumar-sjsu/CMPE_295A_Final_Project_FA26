@@ -1,4 +1,7 @@
-"""Policy model (owner: VK, docs/plan/05 §7.1). JSON Schema: contracts/schemas/policy.schema.json."""
+"""Policy model (owner: VK, docs/plan/05 §7.1).
+
+JSON Schema: contracts/schemas/policy.schema.json.
+"""
 
 import re
 from typing import Literal

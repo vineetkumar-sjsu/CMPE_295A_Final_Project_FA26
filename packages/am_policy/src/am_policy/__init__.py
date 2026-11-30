@@ -210,7 +210,9 @@ def rule_texts(
     for name in p.blocked_tools:
         lines.append(f"Never allow {name}")
     if p.spend_cap_cents_per_day is not None:
-        lines.append(f"Spend at most {format_fact_value('cap_cents', p.spend_cap_cents_per_day)} per day")
+        lines.append(
+            f"Spend at most {format_fact_value('cap_cents', p.spend_cap_cents_per_day)} per day"
+        )
     if p.max_side_effects_per_day is not None:
         lines.append(f"At most {p.max_side_effects_per_day} actions per day")
     if p.working_hours is not None:

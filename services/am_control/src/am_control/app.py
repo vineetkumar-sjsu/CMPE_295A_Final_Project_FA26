@@ -37,7 +37,7 @@ def create_app(
             async with engine.connect() as conn:
                 await conn.execute(text("SELECT 1"))
             return True
-        except Exception:  # noqa: BLE001
+        except Exception:
             return False
 
     @asynccontextmanager
@@ -46,8 +46,9 @@ def create_app(
         await context.clients.aclose()
         await engine.dispose()
 
-    app = create_base_app(service_name=settings.service_name, version=__version__,
-                          readiness_checks=[db_ready])
+    app = create_base_app(
+        service_name=settings.service_name, version=__version__, readiness_checks=[db_ready]
+    )
     app.router.lifespan_context = lifespan
     app.state.ctx = context
     # The proxy routes /api/* here, so health is also served under the public prefix.

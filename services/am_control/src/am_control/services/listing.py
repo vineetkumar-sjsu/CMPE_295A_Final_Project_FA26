@@ -20,15 +20,18 @@ def installable(version: m.AgentVersion, phase: int) -> bool:
     return True
 
 
-async def refresh_listing(session: AsyncSession, agent: m.Agent, *, phase: int,
-                          force_list: bool = False) -> bool:
+async def refresh_listing(
+    session: AsyncSession, agent: m.Agent, *, phase: int, force_list: bool = False
+) -> bool:
     """Point latest_version_id at the highest installable SemVer; list unless internal-only.
 
     Returns True when an installable version exists.
     """
-    versions = (await session.execute(
-        select(m.AgentVersion).where(m.AgentVersion.agent_id == agent.id)
-    )).scalars().all()
+    versions = (
+        (await session.execute(select(m.AgentVersion).where(m.AgentVersion.agent_id == agent.id)))
+        .scalars()
+        .all()
+    )
     eligible = [v for v in versions if installable(v, phase)]
     if not eligible:
         return False

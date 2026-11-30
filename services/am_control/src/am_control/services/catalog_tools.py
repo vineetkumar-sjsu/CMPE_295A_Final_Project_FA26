@@ -1,4 +1,4 @@
-"""Tool catalog access for control-api (catalog file owned by SP: contracts/tools/tool-catalog.yaml).
+"""Tool catalog access for control-api (catalog owned by SP: contracts/tools/tool-catalog.yaml).
 
 Uses `am_contracts.tools.load_tool_catalog` when it exists. Until SP's P1-SP-00 lands this module
 reads the YAML itself (format: docs/plan/05 §6.1).  # WORKAROUND(pre-P1-SP-00)

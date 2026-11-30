@@ -2,7 +2,7 @@
 
 Claims with FOR UPDATE SKIP LOCKED and a 60 s lease that a side task renews every 20 s. If the
 renewal finds the row no longer locked by this worker the handler is cancelled. Retries back off
-`10 s × 2^attempts`; after `max_attempts` the job is `dead`.
+`10 s * 2^attempts`; after `max_attempts` the job is `dead`.
 """
 
 import asyncio
@@ -10,7 +10,7 @@ import contextlib
 import os
 import socket
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
@@ -24,7 +24,7 @@ from am_control.services.core import utcnow
 
 log = structlog.get_logger()
 
-Handler = Callable[[dict[str, Any]], Awaitable[None]]
+Handler = Callable[[dict[str, Any]], Coroutine[Any, Any, None]]
 
 _CLAIM = text("""
 UPDATE jobs SET state = 'running', locked_by = :worker,
@@ -38,7 +38,7 @@ RETURNING id, type, payload, attempts, max_attempts
 """)
 
 
-class JobRetry(Exception):  # noqa: N818 - control flow, not an error
+class JobRetry(Exception):
     """Raise from a handler to retry later without counting as an error log."""
 
 
@@ -60,28 +60,47 @@ class JobRunner:
     renew_s: int = 20
     idle_sleep_s: float = 0.5
     worker_id: str = field(
-        default_factory=lambda: f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:6]}")
+        default_factory=lambda: f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:6]}"
+    )
     types: list[str] | None = None  # restrict to these job types (tests)
 
     async def claim(self) -> ClaimedJob | None:
         async with self.sessionmaker() as session:
-            row = (await session.execute(_CLAIM, {
-                "worker": self.worker_id, "lease": self.lease_s,
-                "types_all": self.types is None, "types": self.types or []})).first()
+            row = (
+                await session.execute(
+                    _CLAIM,
+                    {
+                        "worker": self.worker_id,
+                        "lease": self.lease_s,
+                        "types_all": self.types is None,
+                        "types": self.types or [],
+                    },
+                )
+            ).first()
             await session.commit()
         if row is None:
             return None
-        return ClaimedJob(id=row.id, type=row.type, payload=row.payload, attempts=row.attempts,
-                          max_attempts=row.max_attempts)
+        return ClaimedJob(
+            id=row.id,
+            type=row.type,
+            payload=row.payload,
+            attempts=row.attempts,
+            max_attempts=row.max_attempts,
+        )
 
     async def _renew(self, job: ClaimedJob, task: asyncio.Task[None]) -> None:
         while True:
             await asyncio.sleep(self.renew_s)
             async with self.sessionmaker() as session:
                 res = await session.execute(
-                    update(m.Job).where(m.Job.id == job.id, m.Job.locked_by == self.worker_id,
-                                        m.Job.state == "running")
-                    .values(locked_until=utcnow() + timedelta(seconds=self.lease_s)))
+                    update(m.Job)
+                    .where(
+                        m.Job.id == job.id,
+                        m.Job.locked_by == self.worker_id,
+                        m.Job.state == "running",
+                    )
+                    .values(locked_until=utcnow() + timedelta(seconds=self.lease_s))
+                )
                 await session.commit()
             if res.rowcount != 1:  # type: ignore[attr-defined]
                 log.warning("job.lease_lost", job_id=job.id, type=job.type)
@@ -92,16 +111,23 @@ class JobRunner:
         async with self.sessionmaker() as session:
             base = update(m.Job).where(m.Job.id == job.id, m.Job.locked_by == self.worker_id)
             if error is None:
-                values: dict[str, Any] = {"state": "done", "locked_by": None,
-                                          "locked_until": None}
+                values: dict[str, Any] = {"state": "done", "locked_by": None, "locked_until": None}
             elif job.attempts >= job.max_attempts:
-                values = {"state": "dead", "locked_by": None, "locked_until": None,
-                          "last_error": error[:2000]}
+                values = {
+                    "state": "dead",
+                    "locked_by": None,
+                    "locked_until": None,
+                    "last_error": error[:2000],
+                }
             else:
-                delay = 10 * (2 ** job.attempts)
-                values = {"state": "queued", "locked_by": None, "locked_until": None,
-                          "last_error": error[:2000],
-                          "run_at": utcnow() + timedelta(seconds=delay)}
+                delay = 10 * (2**job.attempts)
+                values = {
+                    "state": "queued",
+                    "locked_by": None,
+                    "locked_until": None,
+                    "last_error": error[:2000],
+                    "run_at": utcnow() + timedelta(seconds=delay),
+                }
             await session.execute(base.values(**values))
             await session.commit()
 
@@ -123,7 +149,7 @@ class JobRunner:
             return  # lease lost: another worker owns it now
         except JobRetry as exc:
             error = str(exc) or "retry requested"
-        except Exception as exc:  # noqa: BLE001 - every failure is recorded on the job
+        except Exception as exc:
             log.exception("job.failed", job_id=job.id, type=job.type)
             error = f"{type(exc).__name__}: {exc}"
         finally:
@@ -151,7 +177,7 @@ class JobRunner:
             await sem.acquire()
             try:
                 job = await self.claim()
-            except Exception:  # noqa: BLE001 - DB hiccup: back off and retry
+            except Exception:
                 log.exception("job.claim_failed")
                 sem.release()
                 await asyncio.sleep(2)

@@ -5,11 +5,10 @@ import tarfile
 from datetime import timedelta
 
 import httpx
-from sqlalchemy import select, update
-
 from am_control.db import models as m
 from am_control.services.core import enqueue, utcnow
 from am_control.work.runner import JobRunner
+from sqlalchemy import select, update
 
 
 def _tar(entries: list[tuple[tarfile.TarInfo, bytes]]) -> bytes:
@@ -31,9 +30,14 @@ def _info(name: str, kind: bytes = tarfile.REGTYPE, link: str = "") -> tarfile.T
     return info
 
 
-async def _publish(client: httpx.AsyncClient, headers: dict[str, str], data: bytes) -> httpx.Response:
-    return await client.post("/api/v1/developer/versions", headers=headers,
-                             files={"bundle": ("b.tar.gz", data, "application/gzip")})
+async def _publish(
+    client: httpx.AsyncClient, headers: dict[str, str], data: bytes
+) -> httpx.Response:
+    return await client.post(
+        "/api/v1/developer/versions",
+        headers=headers,
+        files={"bundle": ("b.tar.gz", data, "application/gzip")},
+    )
 
 
 async def test_publish_build_success_lists_agent(client: httpx.AsyncClient, h, ctx) -> None:  # type: ignore[no-untyped-def]
@@ -44,8 +48,13 @@ async def test_publish_build_success_lists_agent(client: httpx.AsyncClient, h, c
     v = r.json()
     assert v["build_state"] == "pending" and v["cert_state"] == "not_required"
     assert v["capabilities"] == ["input:ask", "llm:mock", "tool:helpdesk.list_tickets"]
-    assert (ctx.settings.data_dir and (await client.get(
-        f"/api/v1/developer/versions/{v['id']}", headers=dev)).json()["build_state"] == "pending")
+    assert (
+        ctx.settings.data_dir
+        and (await client.get(f"/api/v1/developer/versions/{v['id']}", headers=dev)).json()[
+            "build_state"
+        ]
+        == "pending"
+    )
     h.mock_build("succeeded")
     assert await h.run_jobs(["build_version"]) == 1
     detail = (await client.get(f"/api/v1/developer/versions/{v['id']}", headers=dev)).json()
@@ -56,7 +65,8 @@ async def test_publish_build_success_lists_agent(client: httpx.AsyncClient, h, c
     build_req = h.mock.calls[0].request
     assert b'"entrypoint_module":"echo"' in build_req.content.replace(b" ", b"")
     h.mock.get("http://runtime:8200/internal/v1/builds/b-1/log").mock(
-        return_value=httpx.Response(200, text="full log"))
+        return_value=httpx.Response(200, text="full log")
+    )
     log = await client.get(f"/api/v1/developer/versions/{v['id']}/build-log", headers=dev)
     assert log.text == "full log"
 
@@ -127,9 +137,9 @@ async def test_duplicate_version_and_ownership(client: httpx.AsyncClient, h) -> 
     assert r.status_code == 403 and r.json()["error"]["code"] == "NOT_AGENT_OWNER"
     # another developer cannot read the versions
     vid = (await client.get("/api/v1/developer/agents", headers=dev)).json()["items"][0][
-        "versions"][0]["id"]
-    assert (await client.get(f"/api/v1/developer/versions/{vid}", headers=other)
-            ).status_code == 404
+        "versions"
+    ][0]["id"]
+    assert (await client.get(f"/api/v1/developer/versions/{vid}", headers=other)).status_code == 404
 
 
 async def test_admin_publishes_internal_agent_not_listed(client: httpx.AsyncClient, h, ctx) -> None:  # type: ignore[no-untyped-def]
@@ -140,8 +150,9 @@ async def test_admin_publishes_internal_agent_not_listed(client: httpx.AsyncClie
     await h.run_jobs(["build_version"])
     agents = (await client.get("/api/v1/developer/agents", headers=admin)).json()["items"]
     assert agents[0]["listed"] is False and agents[0]["latest_version"] is not None
-    r = await client.post("/api/v1/developer/agents/echo/listing", json={"listed": True},
-                          headers=admin)
+    r = await client.post(
+        "/api/v1/developer/agents/echo/listing", json={"listed": True}, headers=admin
+    )
     assert r.status_code == 409 and r.json()["error"]["code"] == "VERSION_NOT_AVAILABLE"
 
 
@@ -149,11 +160,13 @@ async def test_listing_toggle(client: httpx.AsyncClient, h) -> None:  # type: ig
     await h.signup("dev@example.com", ["developer"])
     dev = await h.token("dev@example.com")
     await h.publish(dev)
-    r = await client.post("/api/v1/developer/agents/echo/listing", json={"listed": False},
-                          headers=dev)
+    r = await client.post(
+        "/api/v1/developer/agents/echo/listing", json={"listed": False}, headers=dev
+    )
     assert r.json() == {"listed": False}
-    r = await client.post("/api/v1/developer/agents/echo/listing", json={"listed": True},
-                          headers=dev)
+    r = await client.post(
+        "/api/v1/developer/agents/echo/listing", json={"listed": True}, headers=dev
+    )
     assert r.json() == {"listed": True}
 
 
@@ -173,7 +186,7 @@ async def test_job_runner_backoff_and_dead(ctx) -> None:  # type: ignore[no-unty
         job = (await s.execute(select(m.Job))).scalar_one()
         assert job.state == "queued" and job.attempts == 1 and "nope" in job.last_error
         delay = (job.run_at - utcnow()).total_seconds()
-        assert 15 < delay <= 20  # 10 s × 2^1
+        assert 15 < delay <= 20  # 10 s * 2^1
         await s.execute(update(m.Job).values(run_at=utcnow() - timedelta(seconds=1)))
         await s.commit()
     assert await runner.drain() == 1

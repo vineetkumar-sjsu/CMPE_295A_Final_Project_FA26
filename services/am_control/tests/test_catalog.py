@@ -7,17 +7,42 @@ async def _seed_agents(h):  # type: ignore[no-untyped-def]
     await h.signup("dev@example.com", ["developer"])
     dev = await h.token("dev@example.com")
     specs = [
-        ("support-triage", "Support Triage", "Drafts replies to helpdesk tickets", "support",
-         ["ready_to_use", "configurable"], {"model": "free", "price_cents": 0}),
-        ("refund-bot", "Refund Bot", "Refunds unhappy customers automatically", "support",
-         ["configurable"], {"model": "per_run", "price_cents": 5}),
-        ("price-tuner", "Price Tuner", "Tunes prices from market data", "pricing",
-         ["ready_to_use"], {"model": "monthly", "price_cents": 900}),
+        (
+            "support-triage",
+            "Support Triage",
+            "Drafts replies to helpdesk tickets",
+            "support",
+            ["ready_to_use", "configurable"],
+            {"model": "free", "price_cents": 0},
+        ),
+        (
+            "refund-bot",
+            "Refund Bot",
+            "Refunds unhappy customers automatically",
+            "support",
+            ["configurable"],
+            {"model": "per_run", "price_cents": 5},
+        ),
+        (
+            "price-tuner",
+            "Price Tuner",
+            "Tunes prices from market data",
+            "pricing",
+            ["ready_to_use"],
+            {"model": "monthly", "price_cents": 900},
+        ),
     ]
     for slug, name, summary, cat, modes, pricing in specs:
-        man = h.echo_manifest(slug=slug, name=name, summary=summary, category=cat, modes=modes,
-                              pricing=pricing, entrypoint_module="echo",
-                              description=f"{name}: {summary}.")
+        man = h.echo_manifest(
+            slug=slug,
+            name=name,
+            summary=summary,
+            category=cat,
+            modes=modes,
+            pricing=pricing,
+            entrypoint_module="echo",
+            description=f"{name}: {summary}.",
+        )
         if "ready_to_use" not in modes:
             man.pop("ready_to_use")
         await h.publish(dev, h.make_bundle(man))
@@ -33,8 +58,12 @@ async def test_list_search_filters(client: httpx.AsyncClient, h) -> None:  # typ
     assert [i["slug"] for i in r["items"]] == ["support-triage"]
     r = (await buyer.get("/api/v1/catalog/agents", params={"q": "support"})).json()["items"]
     assert r[0]["slug"] == "support-triage"  # name match (weight A) ranks first
-    r = (await buyer.get("/api/v1/catalog/agents", params={
-        "category": "support", "mode": "configurable", "pricing_model": "per_run"})).json()
+    r = (
+        await buyer.get(
+            "/api/v1/catalog/agents",
+            params={"category": "support", "mode": "configurable", "pricing_model": "per_run"},
+        )
+    ).json()
     assert [i["slug"] for i in r["items"]] == ["refund-bot"]
     r = (await buyer.get("/api/v1/catalog/agents", params={"mode": "ready_to_use"})).json()
     assert {i["slug"] for i in r["items"]} == {"support-triage", "price-tuner"}
@@ -60,15 +89,15 @@ async def test_pagination_is_stable(client: httpx.AsyncClient, h) -> None:  # ty
 
 async def test_unlisted_hidden_and_admin_can_include(client: httpx.AsyncClient, h, ctx) -> None:  # type: ignore[no-untyped-def]
     dev = await _seed_agents(h)
-    await client.post("/api/v1/developer/agents/price-tuner/listing", json={"listed": False},
-                      headers=dev)
+    await client.post(
+        "/api/v1/developer/agents/price-tuner/listing", json={"listed": False}, headers=dev
+    )
     buyer, _ = await h.signup("b@example.com")
     slugs = {i["slug"] for i in (await buyer.get("/api/v1/catalog/agents")).json()["items"]}
     assert "price-tuner" not in slugs
     assert (await buyer.get("/api/v1/catalog/agents/price-tuner")).status_code == 404
     admin = await h.token(ctx.settings.bootstrap_admin_email, ctx.settings.bootstrap_admin_password)
-    r = await client.get("/api/v1/catalog/agents", params={"include_unlisted": True},
-                         headers=admin)
+    r = await client.get("/api/v1/catalog/agents", params={"include_unlisted": True}, headers=admin)
     assert "price-tuner" in {i["slug"] for i in r.json()["items"]}
 
 
@@ -94,12 +123,19 @@ async def test_detail_permissions_and_installed(client: httpx.AsyncClient, h) ->
 async def test_categories_and_tools(client: httpx.AsyncClient, h) -> None:  # type: ignore[no-untyped-def]
     await _seed_agents(h)
     buyer, _ = await h.signup("b@example.com")
-    cats = {c["id"]: c["agent_count"] for c in
-            (await buyer.get("/api/v1/catalog/categories")).json()["items"]}
+    cats = {
+        c["id"]: c["agent_count"]
+        for c in (await buyer.get("/api/v1/catalog/categories")).json()["items"]
+    }
     assert cats["support"] == 2 and cats["pricing"] == 1 and cats["finance"] == 0
     tools = (await buyer.get("/api/v1/tools")).json()["items"]
     reply = next(t for t in tools if t["name"] == "helpdesk.reply_ticket")
-    assert reply == {"name": "helpdesk.reply_ticket", "title": "Reply to support tickets",
-                     "description": "Post a reply to a ticket and change its status.",
-                     "risk": "medium", "side_effect": True, "connector": "helpdesk"}
+    assert reply == {
+        "name": "helpdesk.reply_ticket",
+        "title": "Reply to support tickets",
+        "description": "Post a reply to a ticket and change its status.",
+        "risk": "medium",
+        "side_effect": True,
+        "connector": "helpdesk",
+    }
     assert (await client.get("/api/v1/tools")).status_code == 401

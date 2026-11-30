@@ -11,11 +11,10 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import select, update
-
 from am_control.db import models as m
 from am_control.services.core import utcnow
 from am_control.work.reconciler import Reconciler
+from sqlalchemy import select, update
 
 
 class Stack:
@@ -47,13 +46,15 @@ class Stack:
             ref = f"am-run-{body['run_id']}-{body['attempt']}"
             created = ref not in self.containers
             self.containers.setdefault(ref, {"container_ref": ref, "state": "running"})
-            return httpx.Response(201 if created else 200,
-                                  json={"container_ref": ref, "created": created})
+            return httpx.Response(
+                201 if created else 200, json={"container_ref": ref, "created": created}
+            )
 
         def status(request: httpx.Request) -> httpx.Response:
             ref = request.url.path.rsplit("/", 1)[-1]
-            return httpx.Response(200, json=self.containers.get(
-                ref, {"container_ref": ref, "state": "missing"}))
+            return httpx.Response(
+                200, json=self.containers.get(ref, {"container_ref": ref, "state": "missing"})
+            )
 
         def stop(request: httpx.Request) -> httpx.Response:
             ref = request.url.path.split("/")[-2]
@@ -66,16 +67,20 @@ class Stack:
         mock.post("http://broker:8101/internal/v1/run-tokens").mock(side_effect=token)
         mock.post("http://runtime:8200/internal/v1/containers").mock(side_effect=create)
         mock.get(url__regex=r"http://runtime:8200/internal/v1/containers/[^/]+$").mock(
-            side_effect=status)
+            side_effect=status
+        )
         mock.post(url__regex=r"http://runtime:8200/internal/v1/containers/.+/stop").mock(
-            side_effect=stop)
+            side_effect=stop
+        )
         mock.delete(url__regex=r"http://runtime:8200/internal/v1/containers/.+").mock(
-            return_value=httpx.Response(204))
+            return_value=httpx.Response(204)
+        )
 
     async def start_run(self, input: dict[str, Any] | None = None) -> str:
         c, csrf = self.buyer
-        r = await c.post(f"/api/v1/installations/{self.inst['id']}/runs", headers=csrf,
-                         json={"input": input})
+        r = await c.post(
+            f"/api/v1/installations/{self.inst['id']}/runs", headers=csrf, json={"input": input}
+        )
         assert r.status_code == 201, r.text
         return str(r.json()["id"])
 
@@ -83,12 +88,16 @@ class Stack:
         await self.h.run_jobs(["dispatch_run"])
 
     async def internal(self, method: str, path: str, body: Any = None) -> httpx.Response:
-        return await self.client.request(method, f"/internal/v1{path}", json=body,
-                                         headers=self.h.INTERNAL)
+        return await self.client.request(
+            method, f"/internal/v1{path}", json=body, headers=self.h.INTERNAL
+        )
 
     async def handshake(self, run_id: str, attempt: int = 1) -> httpx.Response:
-        return await self.internal("POST", f"/runs/{run_id}/attempts/{attempt}/start",
-                                   {"sdk_version": "0.1.0", "protocol": "v1"})
+        return await self.internal(
+            "POST",
+            f"/runs/{run_id}/attempts/{attempt}/start",
+            {"sdk_version": "0.1.0", "protocol": "v1"},
+        )
 
     async def result(self, run_id: str, attempt: int = 1, **body: Any) -> httpx.Response:
         payload = {"status": "succeeded", "result": {"ok": True}, **body}
@@ -103,8 +112,11 @@ class Stack:
 
     async def make_due(self, run_id: str) -> None:
         async with self.ctx.sessionmaker() as s:
-            await s.execute(update(m.Job).where(m.Job.state == "queued").values(
-                run_at=utcnow() - timedelta(seconds=1)))
+            await s.execute(
+                update(m.Job)
+                .where(m.Job.state == "queued")
+                .values(run_at=utcnow() - timedelta(seconds=1))
+            )
             await s.commit()
 
     async def reconcile(self) -> None:
@@ -133,27 +145,57 @@ async def test_happy_path(stack: Stack) -> None:
     assert tok["ttl_s"] == 7200 and tok["mode"] == "ready_to_use" and tok["agent_slug"] == "echo"
     cc = stack.container_creates[0]
     assert cc["image_ref"].startswith("localhost:5001/agents/echo@sha256:")
-    assert set(cc["env"]) == {"PLATFORM_BROKER_URL", "PLATFORM_RUN_TOKEN", "PLATFORM_RUN_ID",
-                              "PLATFORM_ATTEMPT"}
+    assert set(cc["env"]) == {
+        "PLATFORM_BROKER_URL",
+        "PLATFORM_RUN_TOKEN",
+        "PLATFORM_RUN_ID",
+        "PLATFORM_ATTEMPT",
+    }
     assert cc["env"]["PLATFORM_ATTEMPT"] == "1" and cc["resources"]["memory_mb"] == 256
     hs = await stack.handshake(run_id)
     assert hs.status_code == 200, hs.text
     body = hs.json()
     assert body["config"] == {"message": "hello"} and body["mode"] == "ready_to_use"
-    assert body["run"]["input"] == {"behaviour": "ok"} and body["limits"]["max_input_wait_s"] == 3600
+    assert (
+        body["run"]["input"] == {"behaviour": "ok"} and body["limits"]["max_input_wait_s"] == 3600
+    )
     assert (await stack.handshake(run_id)).json() == body  # idempotent
     hb = await stack.internal("POST", f"/runs/{run_id}/attempts/1/heartbeat", {})
     assert hb.json() == {"cancel_requested": False}
     st = (await stack.internal("GET", f"/runs/{run_id}/status")).json()
     assert st["state"] == "running" and st["installation_enabled"] is True
-    r = await stack.internal("POST", "/usage/llm", {
-        "run_id": run_id, "attempt": 1, "profile": "mock", "provider": "mock", "model": "mock-1",
-        "input_tokens": 10, "output_tokens": 5, "cost_micros": 123, "latency_ms": 5})
+    r = await stack.internal(
+        "POST",
+        "/usage/llm",
+        {
+            "run_id": run_id,
+            "attempt": 1,
+            "profile": "mock",
+            "provider": "mock",
+            "model": "mock-1",
+            "input_tokens": 10,
+            "output_tokens": 5,
+            "cost_micros": 123,
+            "latency_ms": 5,
+        },
+    )
     assert r.status_code == 204
-    r = await stack.internal("POST", "/tool-calls", {
-        "run_id": run_id, "attempt": 1, "tool": "helpdesk.list_tickets", "side_effect": False,
-        "backend": "sandbox", "args_hash": "h", "args_redacted": {"status": "open"},
-        "decision": "allow", "status": "ok", "latency_ms": 3})
+    r = await stack.internal(
+        "POST",
+        "/tool-calls",
+        {
+            "run_id": run_id,
+            "attempt": 1,
+            "tool": "helpdesk.list_tickets",
+            "side_effect": False,
+            "backend": "sandbox",
+            "args_hash": "h",
+            "args_redacted": {"status": "open"},
+            "decision": "allow",
+            "status": "ok",
+            "latency_ms": 3,
+        },
+    )
     assert r.status_code == 201
     res = await stack.result(run_id, result={"message": "hello", "attempt": 1})
     assert res.json() == {"recorded": True, "state": "succeeded"}
@@ -167,16 +209,27 @@ async def test_happy_path(stack: Stack) -> None:
     types = [e["type"] for e in events]
     assert "llm_call" in types and "tool_call" in types and "attempt_started" in types
     async with stack.ctx.sessionmaker() as s:
-        jobs = (await s.execute(select(m.Job).where(m.Job.type == "cleanup_container"))
-                ).scalars().all()
+        jobs = (
+            (await s.execute(select(m.Job).where(m.Job.type == "cleanup_container")))
+            .scalars()
+            .all()
+        )
         assert len(jobs) == 1 and jobs[0].payload["container_ref"] == f"am-run-{run_id}-1"
-        audits = (await s.execute(select(m.AuditEvent.action).where(
-            m.AuditEvent.run_id == uuid.UUID(run_id)))).scalars().all()
+        audits = (
+            (
+                await s.execute(
+                    select(m.AuditEvent.action).where(m.AuditEvent.run_id == uuid.UUID(run_id))
+                )
+            )
+            .scalars()
+            .all()
+        )
         assert audits.count("run.state_changed") == 3 and "run.create" in audits
 
 
 async def test_dispatch_is_noop_when_rerun_and_two_workers_never_double_dispatch(
-        stack: Stack) -> None:
+    stack: Stack,
+) -> None:
     run_id = await stack.start_run()
     from am_control.work.handlers import dispatch_run
 
@@ -191,18 +244,33 @@ async def test_dispatch_is_noop_when_rerun_and_two_workers_never_double_dispatch
 
 async def test_ask_answer_flow_and_long_poll(stack: Stack, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     sent: list[tuple[str, str]] = []
-    monkeypatch.setattr("am_control.work.handlers._send_smtp",
-                        lambda host, port, frm, to, subject, body: sent.append((to, body)))
+    monkeypatch.setattr(
+        "am_control.work.handlers._send_smtp",
+        lambda host, port, frm, to, subject, body: sent.append((to, body)),
+    )
     run_id = await stack.start_run({"behaviour": "ask"})
     await stack.dispatch()
     await stack.handshake(run_id)
-    schema = {"type": "object", "x-ui": "choices", "required": ["choice"],
-              "additionalProperties": False,
-              "properties": {"choice": {"type": "string", "enum": ["approve", "reject"]},
-                             "comment": {"type": "string", "maxLength": 1000}}}
-    req = {"attempt": 1, "kind": "agent", "key": "echo-ask", "title": "Approve?",
-           "prompt": "Please approve", "schema": schema, "timeout_s": 600,
-           "preview": {"blocks": [{"type": "text", "text": "hi"}]}}
+    schema = {
+        "type": "object",
+        "x-ui": "choices",
+        "required": ["choice"],
+        "additionalProperties": False,
+        "properties": {
+            "choice": {"type": "string", "enum": ["approve", "reject"]},
+            "comment": {"type": "string", "maxLength": 1000},
+        },
+    }
+    req = {
+        "attempt": 1,
+        "kind": "agent",
+        "key": "echo-ask",
+        "title": "Approve?",
+        "prompt": "Please approve",
+        "schema": schema,
+        "timeout_s": 600,
+        "preview": {"blocks": [{"type": "text", "text": "hi"}]},
+    }
     r = await stack.internal("POST", f"/runs/{run_id}/input-requests", req)
     assert r.status_code == 200 and r.json()["created"] is True
     rid = r.json()["id"]
@@ -215,16 +283,20 @@ async def test_ask_answer_flow_and_long_poll(stack: Stack, monkeypatch) -> None:
     c, csrf = stack.buyer
     inbox = (await c.get("/api/v1/input-requests")).json()["items"]
     assert [i["id"] for i in inbox] == [rid] and inbox[0]["agent"]["slug"] == "echo"
-    bad = await c.post(f"/api/v1/input-requests/{rid}/answer", headers=csrf,
-                       json={"answer": {"choice": "maybe"}})
+    bad = await c.post(
+        f"/api/v1/input-requests/{rid}/answer", headers=csrf, json={"answer": {"choice": "maybe"}}
+    )
     assert bad.status_code == 422 and bad.json()["error"]["code"] == "ANSWER_INVALID"
 
     async def answer_later() -> float:
         await asyncio.sleep(0.6)
         loop = asyncio.get_running_loop()
         t = loop.time()
-        ok = await c.post(f"/api/v1/input-requests/{rid}/answer", headers=csrf,
-                          json={"answer": {"choice": "approve"}})
+        ok = await c.post(
+            f"/api/v1/input-requests/{rid}/answer",
+            headers=csrf,
+            json={"answer": {"choice": "approve"}},
+        )
         assert ok.status_code == 200
         return t
 
@@ -235,8 +307,9 @@ async def test_ask_answer_flow_and_long_poll(stack: Stack, monkeypatch) -> None:
     assert loop.time() - answered_at < 0.6  # returns within 600 ms of the answer
     assert resp.json()["state"] == "answered" and resp.json()["answer"] == {"choice": "approve"}
     assert (await stack.run(run_id))["state"] == "running"
-    dup = await c.post(f"/api/v1/input-requests/{rid}/answer", headers=csrf,
-                       json={"answer": {"choice": "approve"}})
+    dup = await c.post(
+        f"/api/v1/input-requests/{rid}/answer", headers=csrf, json={"answer": {"choice": "approve"}}
+    )
     assert dup.status_code == 409 and dup.json()["error"]["code"] == "NOT_OPEN"
     byk = await stack.internal("GET", f"/runs/{run_id}/input-requests/by-key/echo-ask")
     assert byk.json()["state"] == "answered"
@@ -248,8 +321,15 @@ async def test_crash_then_retry_succeeds_and_input_request_reopens(stack: Stack)
     run_id = await stack.start_run({"behaviour": "crash"})
     await stack.dispatch()
     await stack.handshake(run_id)
-    req = {"attempt": 1, "kind": "agent", "key": "k1", "title": "t", "prompt": "p",
-           "schema": {"type": "object"}, "timeout_s": 60}
+    req = {
+        "attempt": 1,
+        "kind": "agent",
+        "key": "k1",
+        "title": "t",
+        "prompt": "p",
+        "schema": {"type": "object"},
+        "timeout_s": 60,
+    }
     rid = (await stack.internal("POST", f"/runs/{run_id}/input-requests", req)).json()["id"]
     stack.containers[f"am-run-{run_id}-1"].update(state="exited", exit_code=3)
     await stack.reconcile()
@@ -260,8 +340,9 @@ async def test_crash_then_retry_succeeds_and_input_request_reopens(stack: Stack)
         assert (att.outcome, att.error_code, att.exit_code) == ("crashed", "AGENT_EXITED", 3)
         ir = await s.get(m.InputRequest, uuid.UUID(rid))
         assert ir is not None and ir.state == "cancelled"
-        job = (await s.execute(select(m.Job).where(m.Job.dedupe_key == f"dispatch:{run_id}:2"))
-               ).scalar_one()
+        job = (
+            await s.execute(select(m.Job).where(m.Job.dedupe_key == f"dispatch:{run_id}:2"))
+        ).scalar_one()
         assert 3 < (job.run_at - utcnow()).total_seconds() <= 5
     # attempt 1 is superseded once attempt 2 exists
     await stack.make_due(run_id)
@@ -277,8 +358,18 @@ async def test_crash_then_retry_succeeds_and_input_request_reopens(stack: Stack)
     await c.post(f"/api/v1/input-requests/{rid}/answer", headers=csrf, json={"answer": {}})
     assert (await stack.result(run_id, 2)).json()["state"] == "succeeded"
     events = await stack.events(run_id)
-    assert _states(events) == ["queued", "preparing", "running", "waiting_input", "queued",
-                               "preparing", "running", "waiting_input", "running", "succeeded"]
+    assert _states(events) == [
+        "queued",
+        "preparing",
+        "running",
+        "waiting_input",
+        "queued",
+        "preparing",
+        "running",
+        "waiting_input",
+        "running",
+        "succeeded",
+    ]
 
 
 async def test_oom_and_third_failure_fails(stack: Stack) -> None:
@@ -288,15 +379,23 @@ async def test_oom_and_third_failure_fails(stack: Stack) -> None:
         await stack.dispatch()
         await stack.handshake(run_id, attempt)
         stack.containers[f"am-run-{run_id}-{attempt}"].update(
-            state="exited", exit_code=137, oom_killed=attempt == 1)
+            state="exited", exit_code=137, oom_killed=attempt == 1
+        )
         await stack.reconcile()
     run = await stack.run(run_id)
     assert run["state"] == "failed" and run["current_attempt"] == 3
-    assert run["error"] == {"code": "AGENT_OUT_OF_MEMORY", "message": "AGENT_OUT_OF_MEMORY",
-                            "retryable": True}
+    assert run["error"] == {
+        "code": "AGENT_OUT_OF_MEMORY",
+        "message": "AGENT_OUT_OF_MEMORY",
+        "retryable": True,
+    }
     async with stack.ctx.sessionmaker() as s:
-        outcomes = [a.outcome for a in (await s.execute(
-            select(m.RunAttempt).order_by(m.RunAttempt.attempt))).scalars()]
+        outcomes = [
+            a.outcome
+            for a in (
+                await s.execute(select(m.RunAttempt).order_by(m.RunAttempt.attempt))
+            ).scalars()
+        ]
         assert outcomes == ["oom", "oom", "oom"]
 
 
@@ -310,8 +409,12 @@ async def test_exit_zero_without_result_and_missing_container(stack: Stack) -> N
     del stack.containers[f"am-run-{run_id}-2"]  # container vanished
     await stack.reconcile()
     async with stack.ctx.sessionmaker() as s:
-        codes = [a.error_code for a in (await s.execute(
-            select(m.RunAttempt).order_by(m.RunAttempt.attempt))).scalars()]
+        codes = [
+            a.error_code
+            for a in (
+                await s.execute(select(m.RunAttempt).order_by(m.RunAttempt.attempt))
+            ).scalars()
+        ]
     assert codes == ["AGENT_EXITED_WITHOUT_RESULT", "AGENT_EXITED"]
 
 
@@ -320,8 +423,9 @@ async def test_heartbeat_loss_and_prepare_timeout(stack: Stack) -> None:
     await stack.dispatch()
     await stack.handshake(run_id)
     async with stack.ctx.sessionmaker() as s:
-        await s.execute(update(m.RunAttempt).values(
-            last_heartbeat_at=utcnow() - timedelta(seconds=31)))
+        await s.execute(
+            update(m.RunAttempt).values(last_heartbeat_at=utcnow() - timedelta(seconds=31))
+        )
         await s.commit()
     await stack.reconcile()
     assert f"am-run-{run_id}-1" in stack.stops
@@ -332,13 +436,15 @@ async def test_heartbeat_loss_and_prepare_timeout(stack: Stack) -> None:
     await stack.make_due(run_id)
     await stack.dispatch()  # attempt 2 stays preparing (never handshakes)
     async with stack.ctx.sessionmaker() as s:
-        await s.execute(update(m.RunAttempt).where(m.RunAttempt.attempt == 2).values(
-            created_at=utcnow() - timedelta(seconds=181)))
+        await s.execute(
+            update(m.RunAttempt)
+            .where(m.RunAttempt.attempt == 2)
+            .values(created_at=utcnow() - timedelta(seconds=181))
+        )
         await s.commit()
     await stack.reconcile()
     async with stack.ctx.sessionmaker() as s:
-        att2 = (await s.execute(select(m.RunAttempt).where(m.RunAttempt.attempt == 2))
-                ).scalar_one()
+        att2 = (await s.execute(select(m.RunAttempt).where(m.RunAttempt.attempt == 2))).scalar_one()
         assert (att2.outcome, att2.error_code) == ("lost", "PREPARE_TIMEOUT")
 
 
@@ -384,13 +490,26 @@ async def test_cancel_queued_running_and_waiting(stack: Stack) -> None:
     w = await stack.start_run({"behaviour": "ask"})
     await stack.dispatch()
     await stack.handshake(w)
-    rid = (await stack.internal("POST", f"/runs/{w}/input-requests", {
-        "attempt": 1, "kind": "agent", "key": "a", "title": "t", "prompt": "p",
-        "schema": {"type": "object"}, "timeout_s": 60})).json()["id"]
+    rid = (
+        await stack.internal(
+            "POST",
+            f"/runs/{w}/input-requests",
+            {
+                "attempt": 1,
+                "kind": "agent",
+                "key": "a",
+                "title": "t",
+                "prompt": "p",
+                "schema": {"type": "object"},
+                "timeout_s": 60,
+            },
+        )
+    ).json()["id"]
     await c.post(f"/api/v1/runs/{w}/cancel", headers=csrf)
     # the agent posts a failed result while cancelling → run cancelled
-    await stack.result(w, status="failed",
-                       error={"code": "RUN_CANCELLED", "message": "x", "retryable": False})
+    await stack.result(
+        w, status="failed", error={"code": "RUN_CANCELLED", "message": "x", "retryable": False}
+    )
     assert (await stack.run(w))["state"] == "cancelled"
     ir = (await c.get(f"/api/v1/input-requests/{rid}")).json()
     assert ir["state"] == "cancelled"
@@ -398,8 +517,15 @@ async def test_cancel_queued_running_and_waiting(stack: Stack) -> None:
 
 async def test_result_rules(h, client, ctx) -> None:  # type: ignore[no-untyped-def]
     stack = Stack(h, client, ctx)
-    await stack.setup(h.echo_manifest(result_schema={
-        "type": "object", "required": ["message"], "properties": {"message": {"type": "string"}}}))
+    await stack.setup(
+        h.echo_manifest(
+            result_schema={
+                "type": "object",
+                "required": ["message"],
+                "properties": {"message": {"type": "string"}},
+            }
+        )
+    )
     run_id = await stack.start_run()
     await stack.dispatch()
     await stack.handshake(run_id)
@@ -411,8 +537,9 @@ async def test_result_rules(h, client, ctx) -> None:  # type: ignore[no-untyped-
     run2 = await stack.start_run()
     await stack.dispatch()
     await stack.handshake(run2)
-    r = await stack.result(run2, status="failed",
-                           error={"code": "TEMP", "message": "later", "retryable": True})
+    r = await stack.result(
+        run2, status="failed", error={"code": "TEMP", "message": "later", "retryable": True}
+    )
     assert r.json()["state"] == "queued"
 
 
@@ -423,21 +550,36 @@ async def test_events_dedupe_validation_and_concurrency(stack: Stack) -> None:
     now = utcnow().isoformat()
 
     def ev(i: int, type_: str = "log", payload: Any = None) -> dict[str, Any]:
-        return {"client_event_id": f"e{i}", "type": type_, "occurred_at": now,
-                "payload": payload if payload is not None else {"level": "info",
-                                                                "message": f"m{i}"}}
+        return {
+            "client_event_id": f"e{i}",
+            "type": type_,
+            "occurred_at": now,
+            "payload": payload if payload is not None else {"level": "info", "message": f"m{i}"},
+        }
 
-    r = await stack.internal("POST", f"/runs/{run_id}/attempts/1/events", {"events": [
-        ev(1), ev(2, "progress", {"percent": 50, "message": "half"}),
-        ev(3, "state_changed", {}), ev(4, "metric", {"name": "x"})]})
+    r = await stack.internal(
+        "POST",
+        f"/runs/{run_id}/attempts/1/events",
+        {
+            "events": [
+                ev(1),
+                ev(2, "progress", {"percent": 50, "message": "half"}),
+                ev(3, "state_changed", {}),
+                ev(4, "metric", {"name": "x"}),
+            ]
+        },
+    )
     body = r.json()
     assert body["accepted"] == 2
     assert {x["code"] for x in body["rejected"]} == {"EVENT_TYPE_NOT_ALLOWED", "VALIDATION_ERROR"}
     await stack.internal("POST", f"/runs/{run_id}/attempts/1/events", {"events": [ev(1)]})
 
     async def batch(start: int) -> None:
-        await stack.internal("POST", f"/runs/{run_id}/attempts/1/events",
-                             {"events": [ev(i) for i in range(start, start + 20)]})
+        await stack.internal(
+            "POST",
+            f"/runs/{run_id}/attempts/1/events",
+            {"events": [ev(i) for i in range(start, start + 20)]},
+        )
 
     await asyncio.gather(*(batch(100 + 20 * k) for k in range(5)))
     events = await stack.events(run_id)
@@ -454,14 +596,17 @@ async def test_actions_claim_complete_cases(stack: Stack) -> None:
     path = f"/runs/{run_id}/actions"
     claim = {"attempt": 1, "key": "reply:t-1", "claim_token": "A"}
     assert (await stack.internal("POST", f"{path}/claim", claim)).json() == {
-        "status": "claimed", "result": None}
+        "status": "claimed",
+        "result": None,
+    }
     assert (await stack.internal("POST", f"{path}/claim", claim)).json()["status"] == "claimed"
     other = {**claim, "claim_token": "B"}
     assert (await stack.internal("POST", f"{path}/claim", other)).json()["status"] == "in_doubt"
     bad = await stack.internal("POST", f"{path}/complete", {**other, "result": {}})
     assert bad.status_code == 409
-    forced = await stack.internal("POST", f"{path}/complete", {**other, "result": {"x": 1},
-                                                               "force": True})
+    forced = await stack.internal(
+        "POST", f"{path}/complete", {**other, "result": {"x": 1}, "force": True}
+    )
     assert forced.json() == {"status": "completed"}
     done = await stack.internal("POST", f"{path}/claim", claim)
     assert done.json() == {"status": "completed", "result": {"x": 1}}
@@ -475,14 +620,28 @@ async def test_backends_policy_evaluate_and_finish(stack: Stack) -> None:
     await stack.handshake(run_id)
     inst = stack.inst["id"]
     r = await stack.internal("GET", f"/installations/{inst}/backends/helpdesk")
-    assert r.json() == {"backend": "sandbox", "workspace_id": stack.inst["sandbox_workspace_id"],
-                        "secret": None}
+    assert r.json() == {
+        "backend": "sandbox",
+        "workspace_id": stack.inst["sandbox_workspace_id"],
+        "secret": None,
+    }
     assert (await stack.internal("GET", f"/installations/{inst}/backends/tax")).json()[
-        "backend"] == "local"
-    body = {"run_id": run_id, "attempt": 1, "tool": "helpdesk.reply_ticket", "side_effect": True,
-            "monetary_fact": None, "facts": {}, "args_hash": "a", "effect_hash": "e" * 64,
-            "args_redacted": {"ticket_id": "t-1"}, "idempotency_key": "reply-t-1",
-            "backend": "sandbox", "approved_input_request_id": None}
+        "backend"
+    ] == "local"
+    body = {
+        "run_id": run_id,
+        "attempt": 1,
+        "tool": "helpdesk.reply_ticket",
+        "side_effect": True,
+        "monetary_fact": None,
+        "facts": {},
+        "args_hash": "a",
+        "effect_hash": "e" * 64,
+        "args_redacted": {"ticket_id": "t-1"},
+        "idempotency_key": "reply-t-1",
+        "backend": "sandbox",
+        "approved_input_request_id": None,
+    }
     first = (await stack.internal("POST", "/policy/evaluate", body)).json()
     assert first["decision"] == "allow" and first["tool_call_id"]
     second = (await stack.internal("POST", "/policy/evaluate", body)).json()
@@ -491,13 +650,19 @@ async def test_backends_policy_evaluate_and_finish(stack: Stack) -> None:
     fin = {"status": "ok", "error_code": None, "latency_ms": 12}
     assert (await stack.internal("POST", f"/tool-calls/{tc}/finish", fin)).status_code == 204
     assert (await stack.internal("POST", f"/tool-calls/{tc}/finish", fin)).status_code == 204
-    conflict = await stack.internal("POST", f"/tool-calls/{tc}/finish",
-                                    {"status": "error", "latency_ms": 1})
+    conflict = await stack.internal(
+        "POST", f"/tool-calls/{tc}/finish", {"status": "error", "latency_ms": 1}
+    )
     assert conflict.status_code == 409 and conflict.json()["error"]["code"] == "CONFLICT"
     events = [e for e in await stack.events(run_id) if e["type"] == "tool_call"]
-    assert events[-1]["payload"] == {"tool": "helpdesk.reply_ticket", "decision": "allow",
-                                     "status": "ok", "error_code": None,
-                                     "args_redacted": {"ticket_id": "t-1"}, "backend": "sandbox"}
+    assert events[-1]["payload"] == {
+        "tool": "helpdesk.reply_ticket",
+        "decision": "allow",
+        "status": "ok",
+        "error_code": None,
+        "args_redacted": {"ticket_id": "t-1"},
+        "backend": "sandbox",
+    }
     unauth = await stack.client.get(f"/internal/v1/runs/{run_id}/status")
     assert unauth.status_code == 401
 
@@ -529,17 +694,24 @@ async def test_sse_stream_orders_events_and_closes(stack: Stack) -> None:
     assert seqs == sorted(seqs) and seqs[0] == 1 and len(seqs) >= 4
     assert states[-1] == "succeeded"
     # reconnect with Last-Event-ID only replays newer events
-    async with c.stream("GET", f"/api/v1/runs/{run_id}/stream",
-                        headers={"Last-Event-ID": str(seqs[-2])}) as resp:
-        replay = [json.loads(line[6:])["seq"] async for line in resp.aiter_lines()
-                  if line.startswith("data: ") and '"seq"' in line]
+    async with c.stream(
+        "GET", f"/api/v1/runs/{run_id}/stream", headers={"Last-Event-ID": str(seqs[-2])}
+    ) as resp:
+        replay = [
+            json.loads(line[6:])["seq"]
+            async for line in resp.aiter_lines()
+            if line.startswith("data: ") and '"seq"' in line
+        ]
     assert replay == [seqs[-1]]
 
 
 async def test_run_list_filters_and_input_validation(stack: Stack) -> None:
     c, csrf = stack.buyer
-    bad = await c.post(f"/api/v1/installations/{stack.inst['id']}/runs", headers=csrf,
-                       json={"input": {"behaviour": "fly"}})
+    bad = await c.post(
+        f"/api/v1/installations/{stack.inst['id']}/runs",
+        headers=csrf,
+        json={"input": {"behaviour": "fly"}},
+    )
     assert bad.status_code == 422 and bad.json()["error"]["code"] == "VALIDATION_ERROR"
     a = await stack.start_run()
     b = await stack.start_run()
@@ -549,8 +721,9 @@ async def test_run_list_filters_and_input_validation(stack: Stack) -> None:
     only = (await c.get("/api/v1/runs", params={"state": "cancelled"})).json()["items"]
     assert [r["id"] for r in only] == [a]
     page1 = (await c.get("/api/v1/runs", params={"limit": 1})).json()
-    page2 = (await c.get("/api/v1/runs", params={"limit": 1, "cursor": page1["next_cursor"]})
-             ).json()
+    page2 = (
+        await c.get("/api/v1/runs", params={"limit": 1, "cursor": page1["next_cursor"]})
+    ).json()
     assert [page1["items"][0]["id"], page2["items"][0]["id"]] == [b, a]
     other, _ = await stack.h.signup("x@example.com")
     assert (await other.get(f"/api/v1/runs/{a}")).status_code == 404

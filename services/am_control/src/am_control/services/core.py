@@ -157,9 +157,7 @@ async def enqueue(
 
 
 async def advisory_xact_lock(session: AsyncSession, key: str) -> None:
-    await session.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": key}
-    )
+    await session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": key})
 
 
 # ---------------------------------------------------------------- pagination (02 §5 item 6)
@@ -178,5 +176,9 @@ def decode_cursor(cursor: str) -> tuple[datetime, str]:
         created, id_ = json.loads(base64.urlsafe_b64decode(padded.encode()))
         return datetime.fromisoformat(created), str(id_)
     except (ValueError, TypeError) as exc:
-        raise ApiError(422, "VALIDATION_ERROR", "Invalid cursor",
-                       {"errors": [{"path": "/cursor", "message": "invalid cursor"}]}) from exc
+        raise ApiError(
+            422,
+            "VALIDATION_ERROR",
+            "Invalid cursor",
+            {"errors": [{"path": "/cursor", "message": "invalid cursor"}]},
+        ) from exc

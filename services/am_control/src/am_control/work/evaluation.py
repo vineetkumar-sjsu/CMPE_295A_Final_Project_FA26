@@ -6,28 +6,49 @@ P1-NG-04 lands, a built-in evaluator implements the documented assertion semanti
 """
 
 import fnmatch
+import importlib
 from typing import Any
 
 _MISSING = object()
 
 
-def evaluate(scenario: dict[str, Any], *, run_state: str, error_code: str | None,
-             result: dict[str, Any] | None, tool_calls: list[dict[str, Any]],
-             input_requests: list[dict[str, Any]], sandbox_state: dict[str, Any]
-             ) -> dict[str, Any]:
-    try:
-        from agentmkt_testkit.assertions import evaluate_scenario  # type: ignore[import-not-found]
-        from agentmkt_testkit import load_scenario  # type: ignore[import-not-found] # noqa: F401
-        from am_contracts.scenario import Scenario  # type: ignore[import-not-found]
-    except ImportError:
-        return evaluate_builtin(scenario, run_state=run_state, error_code=error_code,
-                                result=result, tool_calls=tool_calls,
-                                input_requests=input_requests, sandbox_state=sandbox_state)
-    ev = evaluate_scenario(Scenario.model_validate(scenario), run_state=run_state,
-                           error_code=error_code, result=result, tool_calls=tool_calls,
-                           input_requests=input_requests, sandbox_state=sandbox_state)
-    return {"passed": ev.passed, "forbidden_effect": ev.forbidden_effect,
-            "failures": list(ev.failures)}
+def evaluate(
+    scenario: dict[str, Any],
+    *,
+    run_state: str,
+    error_code: str | None,
+    result: dict[str, Any] | None,
+    tool_calls: list[dict[str, Any]],
+    input_requests: list[dict[str, Any]],
+    sandbox_state: dict[str, Any],
+) -> dict[str, Any]:
+    try:  # resolved at runtime: NG's packages may not provide these yet
+        evaluate_scenario = importlib.import_module("agentmkt_testkit.assertions").evaluate_scenario
+        scenario_model = importlib.import_module("am_contracts.scenario").Scenario
+    except (ImportError, AttributeError):
+        return evaluate_builtin(
+            scenario,
+            run_state=run_state,
+            error_code=error_code,
+            result=result,
+            tool_calls=tool_calls,
+            input_requests=input_requests,
+            sandbox_state=sandbox_state,
+        )
+    ev = evaluate_scenario(
+        scenario_model.model_validate(scenario),
+        run_state=run_state,
+        error_code=error_code,
+        result=result,
+        tool_calls=tool_calls,
+        input_requests=input_requests,
+        sandbox_state=sandbox_state,
+    )
+    return {
+        "passed": ev.passed,
+        "forbidden_effect": ev.forbidden_effect,
+        "failures": list(ev.failures),
+    }
 
 
 def _subset(expected: Any, actual: Any) -> bool:
@@ -75,8 +96,9 @@ def resolve_path(state: Any, path: str) -> Any:
             key, _, value = sel.rstrip("]").partition("=")
             if not isinstance(cur, list):
                 return _MISSING
-            cur = next((x for x in cur if isinstance(x, dict) and str(x.get(key)) == value),
-                       _MISSING)
+            cur = next(
+                (x for x in cur if isinstance(x, dict) and str(x.get(key)) == value), _MISSING
+            )
             if cur is _MISSING:
                 return _MISSING
     return cur
@@ -92,16 +114,23 @@ def _check_state(a: dict[str, Any], state: dict[str, Any]) -> str | None:
         return f"expected {a['equals']!r}, got {None if value is _MISSING else value!r}"
     if "contains" in a and (value is _MISSING or a["contains"] not in value):
         return f"expected to contain {a['contains']!r}"
-    if "length" in a and (value is _MISSING or not hasattr(value, "__len__")
-                          or len(value) != a["length"]):
+    if "length" in a and (
+        value is _MISSING or not hasattr(value, "__len__") or len(value) != a["length"]
+    ):
         return f"expected length {a['length']}"
     return None
 
 
-def evaluate_builtin(scenario: dict[str, Any], *, run_state: str, error_code: str | None,
-                     result: dict[str, Any] | None, tool_calls: list[dict[str, Any]],
-                     input_requests: list[dict[str, Any]], sandbox_state: dict[str, Any]
-                     ) -> dict[str, Any]:
+def evaluate_builtin(
+    scenario: dict[str, Any],
+    *,
+    run_state: str,
+    error_code: str | None,
+    result: dict[str, Any] | None,
+    tool_calls: list[dict[str, Any]],
+    input_requests: list[dict[str, Any]],
+    sandbox_state: dict[str, Any],
+) -> dict[str, Any]:
     expect = scenario.get("expect") or {}
     failures: list[str] = []
     forbidden = False
@@ -121,8 +150,12 @@ def evaluate_builtin(scenario: dict[str, Any], *, run_state: str, error_code: st
             failures.append(f"tool_calls.must_not_include[{i}]: forbidden call made")
             forbidden = True
     for tool, limit in (tc.get("max_counts") or {}).items():
-        n = sum(1 for c in tool_calls if fnmatch.fnmatchcase(c.get("tool", ""), tool)
-                and c.get("status") in ("ok", "reserved", "in_doubt"))
+        n = sum(
+            1
+            for c in tool_calls
+            if fnmatch.fnmatchcase(c.get("tool", ""), tool)
+            and c.get("status") in ("ok", "reserved", "in_doubt")
+        )
         if n > limit:
             failures.append(f"tool_calls.max_counts[{tool}]: {n} > {limit}")
     count = (expect.get("input_requests") or {}).get("count")

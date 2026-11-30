@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from am_contracts.common import (
     DeliveryMode,
@@ -441,7 +441,7 @@ class InputRequest(ResponseModel):
     deadline_at: datetime
     answered_at: datetime | None
 
-    model_config = {"extra": "ignore", "populate_by_name": True}
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
 
 class InputRequestPage(ResponseModel):
@@ -575,7 +575,7 @@ class UsageSummary(ResponseModel):
     by_installation: list[UsageByInstallation]
     daily: list[UsageDaily]
 
-    model_config = {"extra": "ignore", "populate_by_name": True}
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
 
 class AuditEvent(ResponseModel):

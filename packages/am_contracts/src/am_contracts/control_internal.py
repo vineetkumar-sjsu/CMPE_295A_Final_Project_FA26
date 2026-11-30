@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from am_contracts.common import (
     DeliveryMode,
@@ -122,7 +122,7 @@ class InputRequestCreate(RequestModel):
     consequence: str | None = Field(default=None, max_length=500)
     timeout_s: int = Field(ge=1, le=86400)
 
-    model_config = {"extra": "forbid", "populate_by_name": True}
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
 
 class InputRequestCreated(ResponseModel):
@@ -163,7 +163,7 @@ class ActionCompleteResponse(ResponseModel):
     status: Literal["completed"]
 
 
-# ---------------------------------------------------------------- usage, tool calls, backends (§3.3)
+# ---------------------------------------------------------------- usage, tool calls (§3.3)
 
 
 class LlmUsageIn(RequestModel):

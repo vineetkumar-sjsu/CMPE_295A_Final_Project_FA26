@@ -31,8 +31,9 @@ log = structlog.get_logger()
 # ---------------------------------------------------------------- build_version
 
 
-async def _mark_built(session: AsyncSession, c: AppContext, version: m.AgentVersion,
-                      build: dict[str, Any]) -> None:
+async def _mark_built(
+    session: AsyncSession, c: AppContext, version: m.AgentVersion, build: dict[str, Any]
+) -> None:
     version.build_state = "built"
     version.image_ref = build.get("image_ref")
     version.image_digest = build.get("image_digest")
@@ -40,36 +41,62 @@ async def _mark_built(session: AsyncSession, c: AppContext, version: m.AgentVers
     version.build_error = None
     agent = await session.get(m.Agent, version.agent_id)
     assert agent is not None
-    await audit(session, action="agent.version_built", actor_type="system", actor_id="worker",
-                target_type="agent_version", target_id=str(version.id),
-                tenant_id=agent.publisher_tenant_id)
+    await audit(
+        session,
+        action="agent.version_built",
+        actor_type="system",
+        actor_id="worker",
+        target_type="agent_version",
+        target_id=str(version.id),
+        tenant_id=agent.publisher_tenant_id,
+    )
     now = utcnow()
     if c.settings.platform_phase >= 2 and not version.internal:
         version.cert_state = "pending"
-        await enqueue(session, "certify_version", {"version_id": str(version.id)},
-                      dedupe_key=f"certify:{version.id}", max_attempts=3)
-        await enqueue(session, "embed_agent_version", {"version_id": str(version.id)},
-                      dedupe_key=f"embed:{version.id}")
+        await enqueue(
+            session,
+            "certify_version",
+            {"version_id": str(version.id)},
+            dedupe_key=f"certify:{version.id}",
+            max_attempts=3,
+        )
+        await enqueue(
+            session,
+            "embed_agent_version",
+            {"version_id": str(version.id)},
+            dedupe_key=f"embed:{version.id}",
+        )
         await session.flush()
         return
     version.cert_state = "not_required"
     version.published_at = now
     await session.flush()
     was_listed = agent.listed
-    await refresh_listing(session, agent, phase=c.settings.platform_phase,
-                          force_list=not version.internal)
+    await refresh_listing(
+        session, agent, phase=c.settings.platform_phase, force_list=not version.internal
+    )
     if agent.listed and not was_listed:
-        await audit(session, action="agent.listed", actor_type="system", actor_id="worker",
-                    target_type="agent", target_id=str(agent.id),
-                    tenant_id=agent.publisher_tenant_id)
+        await audit(
+            session,
+            action="agent.listed",
+            actor_type="system",
+            actor_id="worker",
+            target_type="agent",
+            target_id=str(agent.id),
+            tenant_id=agent.publisher_tenant_id,
+        )
 
 
 async def build_version(c: AppContext, payload: dict[str, Any]) -> None:
     version_id = uuid.UUID(payload["version_id"])
     async with c.sessionmaker() as session:
-        row = (await session.execute(
-            select(m.AgentVersion, m.Agent).join(m.Agent, m.Agent.id == m.AgentVersion.agent_id)
-            .where(m.AgentVersion.id == version_id))).first()
+        row = (
+            await session.execute(
+                select(m.AgentVersion, m.Agent)
+                .join(m.Agent, m.Agent.id == m.AgentVersion.agent_id)
+                .where(m.AgentVersion.id == version_id)
+            )
+        ).first()
         if row is None:
             return
         version, agent = row
@@ -77,9 +104,13 @@ async def build_version(c: AppContext, payload: dict[str, Any]) -> None:
             return
         version.build_state = "building"
         await session.commit()
-        req = {"version_id": str(version.id), "agent_slug": agent.slug,
-               "version": version.version, "bundle_path": version.bundle_path,
-               "entrypoint_module": version.manifest.get("entrypoint_module")}
+        req = {
+            "version_id": str(version.id),
+            "agent_slug": agent.slug,
+            "version": version.version,
+            "bundle_path": version.bundle_path,
+            "entrypoint_module": version.manifest.get("entrypoint_module"),
+        }
     try:
         created = await c.clients.runtime.create_build(req)
     except UpstreamError as exc:
@@ -106,18 +137,21 @@ async def build_version(c: AppContext, payload: dict[str, Any]) -> None:
                 await session.commit()
             return
         if build.get("state") == "failed":
-            await _build_failed(c, version_id, build.get("error") or "build failed",
-                                build.get("log_tail"))
+            await _build_failed(
+                c, version_id, build.get("error") or "build failed", build.get("log_tail")
+            )
             return
         if loop.time() > deadline:
-            await _build_failed(c, version_id, "build timed out after 15 minutes",
-                                build.get("log_tail"))
+            await _build_failed(
+                c, version_id, "build timed out after 15 minutes", build.get("log_tail")
+            )
             return
         await asyncio.sleep(c.settings.build_poll_s)
 
 
-async def _build_failed(c: AppContext, version_id: uuid.UUID, error: str,
-                        log_tail: str | None) -> None:
+async def _build_failed(
+    c: AppContext, version_id: uuid.UUID, error: str, log_tail: str | None
+) -> None:
     async with c.sessionmaker() as session:
         v = await session.get(m.AgentVersion, version_id, with_for_update=True)
         assert v is not None
@@ -125,9 +159,15 @@ async def _build_failed(c: AppContext, version_id: uuid.UUID, error: str,
         v.build_error = error[:2000]
         v.build_log_tail = log_tail
         agent = await session.get(m.Agent, v.agent_id)
-        await audit(session, action="agent.version_build_failed", actor_type="system",
-                    actor_id="worker", target_type="agent_version", target_id=str(v.id),
-                    tenant_id=agent.publisher_tenant_id if agent else None)
+        await audit(
+            session,
+            action="agent.version_build_failed",
+            actor_type="system",
+            actor_id="worker",
+            target_type="agent_version",
+            target_id=str(v.id),
+            tenant_id=agent.publisher_tenant_id if agent else None,
+        )
         await session.commit()
 
 
@@ -147,30 +187,48 @@ async def dispatch_run(c: AppContext, payload: dict[str, Any]) -> None:
         agent = await session.get(m.Agent, version.agent_id)
         assert agent is not None
         if not inst.enabled:
-            await transition(session, run, "cancelled", reason="installation_disabled",
-                             extra={"error_code": "RUN_CANCELLED",
-                                    "error_message": "Installation is paused",
-                                    "error_retryable": False})
+            await transition(
+                session,
+                run,
+                "cancelled",
+                reason="installation_disabled",
+                extra={
+                    "error_code": "RUN_CANCELLED",
+                    "error_message": "Installation is paused",
+                    "error_retryable": False,
+                },
+            )
             await session.commit()
             return
         attempt = run.current_attempt + 1
         ref = container_ref(run.id, attempt)
         run.current_attempt = attempt
-        session.add(m.RunAttempt(run_id=run.id, attempt=attempt, state="preparing",
-                                 container_ref=ref))
+        session.add(
+            m.RunAttempt(run_id=run.id, attempt=attempt, state="preparing", container_ref=ref)
+        )
         await session.flush()
         await transition(session, run, "preparing", reason=f"attempt {attempt}")
         await session.commit()
         caps = sorted(set(inst.approved_permissions) & set(version.capabilities))
         res = version.manifest.get("resources") or {}
         age = (utcnow() - run.created_at).total_seconds()
-        token_req = {"run_id": str(run.id), "attempt": attempt, "tenant_id": str(run.tenant_id),
-                     "installation_id": str(inst.id), "agent_version_id": str(version.id),
-                     "agent_slug": agent.slug, "mode": inst.mode, "capabilities": caps,
-                     "ttl_s": 7200}
+        token_req = {
+            "run_id": str(run.id),
+            "attempt": attempt,
+            "tenant_id": str(run.tenant_id),
+            "installation_id": str(inst.id),
+            "agent_version_id": str(version.id),
+            "agent_slug": agent.slug,
+            "mode": inst.mode,
+            "capabilities": caps,
+            "ttl_s": 7200,
+        }
         image_ref = version.image_ref
-        resources = {"cpu": float(res.get("cpu", 0.5)),
-                     "memory_mb": int(res.get("memory_mb", 512)), "pids": 256}
+        resources = {
+            "cpu": float(res.get("cpu", 0.5)),
+            "memory_mb": int(res.get("memory_mb", 512)),
+            "pids": 256,
+        }
         deadline_s = max(60, int(c.settings.run_max_wall_s - age))
     try:
         if run.trigger == "certification":
@@ -178,12 +236,21 @@ async def dispatch_run(c: AppContext, payload: dict[str, Any]) -> None:
         if not image_ref:
             raise UpstreamError("runtime", 422, "IMAGE_NOT_FOUND", "version has no image")
         token = await c.clients.broker.mint_run_token(token_req)
-        await c.clients.runtime.create_container({
-            "run_id": str(run_id), "attempt": attempt, "image_ref": image_ref,
-            "env": {"PLATFORM_BROKER_URL": c.settings.broker_url_for_agents,
-                    "PLATFORM_RUN_TOKEN": token["token"], "PLATFORM_RUN_ID": str(run_id),
-                    "PLATFORM_ATTEMPT": str(attempt)},
-            "resources": resources, "deadline_s": deadline_s})
+        await c.clients.runtime.create_container(
+            {
+                "run_id": str(run_id),
+                "attempt": attempt,
+                "image_ref": image_ref,
+                "env": {
+                    "PLATFORM_BROKER_URL": c.settings.broker_url_for_agents,
+                    "PLATFORM_RUN_TOKEN": token["token"],
+                    "PLATFORM_RUN_ID": str(run_id),
+                    "PLATFORM_ATTEMPT": str(attempt),
+                },
+                "resources": resources,
+                "deadline_s": deadline_s,
+            }
+        )
     except UpstreamError as exc:
         log.warning("dispatch.container_start_failed", run_id=str(run_id), error=str(exc))
         async with c.sessionmaker() as session:
@@ -191,8 +258,14 @@ async def dispatch_run(c: AppContext, payload: dict[str, Any]) -> None:
             att = await get_attempt(session, run_id, attempt)
             if run2 is not None and att is not None and att.state != "finished":
                 await finish_attempt_and_maybe_retry(
-                    session, run2, att, "crashed", "CONTAINER_START_FAILED", True,
-                    error_message=f"{exc.code or 'UPSTREAM_ERROR'}: {exc.message}"[:500])
+                    session,
+                    run2,
+                    att,
+                    "crashed",
+                    "CONTAINER_START_FAILED",
+                    True,
+                    error_message=f"{exc.code or 'UPSTREAM_ERROR'}: {exc.message}"[:500],
+                )
             await session.commit()
 
 
@@ -225,8 +298,15 @@ def _send_smtp(host: str, port: int, sender: str, to: str, subject: str, body: s
 async def send_email(c: AppContext, payload: dict[str, Any]) -> None:
     s = c.settings
     try:
-        await asyncio.to_thread(_send_smtp, s.smtp_host, s.smtp_port, s.mail_from,
-                                payload["to"], payload["subject"], payload["text"])
+        await asyncio.to_thread(
+            _send_smtp,
+            s.smtp_host,
+            s.smtp_port,
+            s.mail_from,
+            payload["to"],
+            payload["subject"],
+            payload["text"],
+        )
     except OSError as exc:
         raise JobRetry(f"smtp: {exc}") from exc
 
@@ -234,9 +314,13 @@ async def send_email(c: AppContext, payload: dict[str, Any]) -> None:
 async def embed_agent_version(c: AppContext, payload: dict[str, Any]) -> None:
     version_id = uuid.UUID(payload["version_id"])
     async with c.sessionmaker() as session:
-        row = (await session.execute(
-            select(m.AgentVersion, m.Agent).join(m.Agent, m.Agent.id == m.AgentVersion.agent_id)
-            .where(m.AgentVersion.id == version_id))).first()
+        row = (
+            await session.execute(
+                select(m.AgentVersion, m.Agent)
+                .join(m.Agent, m.Agent.id == m.AgentVersion.agent_id)
+                .where(m.AgentVersion.id == version_id)
+            )
+        ).first()
         if row is None:
             return
         _, agent = row
@@ -272,4 +356,3 @@ def build_handlers(c: AppContext) -> dict[str, Handler]:
         "process_document": bind(process_document),
         "certify_version": bind(certification.certify_version),
     }
-

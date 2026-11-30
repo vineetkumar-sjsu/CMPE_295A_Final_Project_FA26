@@ -23,9 +23,10 @@ def container_ref(run_id: uuid.UUID | str, attempt: int) -> str:
 
 async def lock_run(session: AsyncSession, run_id: uuid.UUID) -> m.Run | None:
     res = await session.execute(
-        select(m.Run).where(m.Run.id == run_id).with_for_update().execution_options(
-            populate_existing=True
-        )
+        select(m.Run)
+        .where(m.Run.id == run_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     return res.scalar_one_or_none()
 
@@ -62,12 +63,21 @@ async def transition(
     for key, value in values.items():
         set_committed_value(run, key, value)
     await platform_event(
-        session, run.id, "state_changed", {"from": frm, "to": to, "reason": reason},
+        session,
+        run.id,
+        "state_changed",
+        {"from": frm, "to": to, "reason": reason},
         attempt=run.current_attempt or None,
     )
     await audit(
-        session, action="run.state_changed", actor_type=actor[0], actor_id=actor[1],
-        target_type="run", target_id=str(run.id), tenant_id=run.tenant_id, run_id=run.id,
+        session,
+        action="run.state_changed",
+        actor_type=actor[0],
+        actor_id=actor[1],
+        target_type="run",
+        target_id=str(run.id),
+        tenant_id=run.tenant_id,
+        run_id=run.id,
         details={"from": frm, "to": to, "reason": reason},
     )
     return True
@@ -102,13 +112,23 @@ async def create_run(
     )
     session.add(run)
     await session.flush()
-    await enqueue(session, "dispatch_run", {"run_id": str(run.id)},
-                  dedupe_key=f"dispatch:{run.id}:1")
-    await platform_event(session, run.id, "state_changed",
-                         {"from": None, "to": "queued", "reason": trigger})
-    await audit(session, action="run.create", actor_type=actor[0], actor_id=actor[1],
-                target_type="run", target_id=str(run.id), tenant_id=run.tenant_id, run_id=run.id,
-                details={"installation_id": str(installation.id), "trigger": trigger})
+    await enqueue(
+        session, "dispatch_run", {"run_id": str(run.id)}, dedupe_key=f"dispatch:{run.id}:1"
+    )
+    await platform_event(
+        session, run.id, "state_changed", {"from": None, "to": "queued", "reason": trigger}
+    )
+    await audit(
+        session,
+        action="run.create",
+        actor_type=actor[0],
+        actor_id=actor[1],
+        target_type="run",
+        target_id=str(run.id),
+        tenant_id=run.tenant_id,
+        run_id=run.id,
+        details={"installation_id": str(installation.id), "trigger": trigger},
+    )
     return run
 
 
@@ -120,11 +140,14 @@ async def cancel_open_input_requests(session: AsyncSession, run_id: uuid.UUID) -
         .returning(m.InputRequest.id, m.InputRequest.key)
     )
     for rid, key in res.all():
-        await platform_event(session, run_id, "input_cancelled",
-                             {"input_request_id": str(rid), "key": key})
+        await platform_event(
+            session, run_id, "input_cancelled", {"input_request_id": str(rid), "key": key}
+        )
 
 
-async def get_attempt(session: AsyncSession, run_id: uuid.UUID, attempt: int) -> m.RunAttempt | None:
+async def get_attempt(
+    session: AsyncSession, run_id: uuid.UUID, attempt: int
+) -> m.RunAttempt | None:
     res = await session.execute(
         select(m.RunAttempt)
         .where(m.RunAttempt.run_id == run_id, m.RunAttempt.attempt == attempt)
@@ -159,9 +182,13 @@ async def finish_attempt(
     if oom_killed is not None:
         att.oom_killed = oom_killed
     await session.flush()
-    await platform_event(session, run.id, "attempt_finished",
-                         {"attempt": att.attempt, "outcome": outcome, "error_code": error_code},
-                         attempt=att.attempt)
+    await platform_event(
+        session,
+        run.id,
+        "attempt_finished",
+        {"attempt": att.attempt, "outcome": outcome, "error_code": error_code},
+        attempt=att.attempt,
+    )
     await cancel_open_input_requests(session, run.id)
     return True
 
@@ -183,43 +210,96 @@ async def finish_attempt_and_maybe_retry(
 ) -> None:
     """The single retry rule of 04 §4.2."""
     now = now or utcnow()
-    await finish_attempt(session, run, att, outcome, error_code, now=now, exit_code=exit_code,
-                         oom_killed=oom_killed)
+    await finish_attempt(
+        session, run, att, outcome, error_code, now=now, exit_code=exit_code, oom_killed=oom_killed
+    )
     if run.state == "cancelling":
-        await transition(session, run, "cancelled", reason="cancel_requested", now=now,
-                         actor=actor, extra={"error_code": "RUN_CANCELLED",
-                                             "error_message": "Run was cancelled",
-                                             "error_retryable": False})
+        await transition(
+            session,
+            run,
+            "cancelled",
+            reason="cancel_requested",
+            now=now,
+            actor=actor,
+            extra={
+                "error_code": "RUN_CANCELLED",
+                "error_message": "Run was cancelled",
+                "error_retryable": False,
+            },
+        )
     elif run.state in TERMINAL:
         pass
     elif retryable and att.attempt < run.max_attempts:
         delay = RETRY_DELAYS_S[min(att.attempt - 1, len(RETRY_DELAYS_S) - 1)]
         next_at = now + timedelta(seconds=delay)
-        await transition(session, run, "queued", reason=error_code, now=now, actor=actor,
-                         extra={"next_attempt_at": next_at})
-        await enqueue(session, "dispatch_run", {"run_id": str(run.id)}, run_at=next_at,
-                      dedupe_key=f"dispatch:{run.id}:{att.attempt + 1}")
+        await transition(
+            session,
+            run,
+            "queued",
+            reason=error_code,
+            now=now,
+            actor=actor,
+            extra={"next_attempt_at": next_at},
+        )
+        await enqueue(
+            session,
+            "dispatch_run",
+            {"run_id": str(run.id)},
+            run_at=next_at,
+            dedupe_key=f"dispatch:{run.id}:{att.attempt + 1}",
+        )
     else:
         await transition(
-            session, run, "failed", reason=error_code, now=now, actor=actor,
-            extra={"error_code": error_code, "error_message": error_message or error_code,
-                   "error_retryable": retryable},
+            session,
+            run,
+            "failed",
+            reason=error_code,
+            now=now,
+            actor=actor,
+            extra={
+                "error_code": error_code,
+                "error_message": error_message or error_code,
+                "error_retryable": retryable,
+            },
         )
     if att.container_ref:
-        await enqueue(session, "cleanup_container", {"container_ref": att.container_ref},
-                      run_at=now + timedelta(seconds=cleanup_delay_s),
-                      dedupe_key=f"cleanup:{att.container_ref}")
+        await enqueue(
+            session,
+            "cleanup_container",
+            {"container_ref": att.container_ref},
+            run_at=now + timedelta(seconds=cleanup_delay_s),
+            dedupe_key=f"cleanup:{att.container_ref}",
+        )
 
 
-async def request_cancel(session: AsyncSession, run: m.Run, *, actor: tuple[str, str],
-                         reason: str = "cancel") -> None:
+async def request_cancel(
+    session: AsyncSession, run: m.Run, *, actor: tuple[str, str], reason: str = "cancel"
+) -> None:
     """01 §6.6: queued → cancelled now; otherwise cancelling (reconciler finishes it)."""
     now = utcnow()
     if run.state == "queued":
-        await transition(session, run, "cancelled", reason=reason, actor=actor, now=now,
-                         extra={"cancel_requested_at": now, "error_code": "RUN_CANCELLED",
-                                "error_message": "Run was cancelled", "error_retryable": False})
+        await transition(
+            session,
+            run,
+            "cancelled",
+            reason=reason,
+            actor=actor,
+            now=now,
+            extra={
+                "cancel_requested_at": now,
+                "error_code": "RUN_CANCELLED",
+                "error_message": "Run was cancelled",
+                "error_retryable": False,
+            },
+        )
         await cancel_open_input_requests(session, run.id)
     elif run.state in ("preparing", "running", "waiting_input"):
-        await transition(session, run, "cancelling", reason=reason, actor=actor, now=now,
-                         extra={"cancel_requested_at": now})
+        await transition(
+            session,
+            run,
+            "cancelling",
+            reason=reason,
+            actor=actor,
+            now=now,
+            extra={"cancel_requested_at": now},
+        )
