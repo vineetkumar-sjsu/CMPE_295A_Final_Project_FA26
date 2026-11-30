@@ -1,0 +1,101 @@
+# AgentMkt monorepo — uv workspace root (owner: VK). Versions: docs/plan/02 §4. Exact pins live in uv.lock.
+[project]
+name = "agentmkt-workspace"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+# The root depends on every member so `uv sync` / `uv run` give one complete dev environment.
+dependencies = [
+    "am-common",
+    "am-contracts",
+    "am-manifest",
+    "am-policy",
+    "am-llm-rules",
+    "agentmkt-sdk",
+    "agentmkt-cli",
+    "agentmkt-testkit",
+    "demo-saas-core",
+    "am-mcp-facade",
+    "am-control",
+    "am-broker",
+    "am-runtime",
+    "am-llm-gateway",
+    "am-demo-saas",
+]
+
+[dependency-groups]
+dev = [
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "pytest-cov==7.1.0",
+    "respx==0.23.1",
+    "hypothesis==6.170.24",
+    "testcontainers[postgres]==4.15.0",
+    "types-PyYAML",
+    "httpx>=0.29,<0.30",
+]
+
+[tool.uv]
+required-version = "==0.13.10"
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*", "services/*"]
+
+[tool.uv.sources]
+am-common = { workspace = true }
+am-contracts = { workspace = true }
+am-manifest = { workspace = true }
+am-policy = { workspace = true }
+am-llm-rules = { workspace = true }
+agentmkt-sdk = { workspace = true }
+agentmkt-cli = { workspace = true }
+agentmkt-testkit = { workspace = true }
+demo-saas-core = { workspace = true }
+am-mcp-facade = { workspace = true }
+am-control = { workspace = true }
+am-broker = { workspace = true }
+am-runtime = { workspace = true }
+am-llm-gateway = { workspace = true }
+am-demo-saas = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["apps", "docs", "agents/*/dist"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "S", "RUF"]
+ignore = ["S101", "S104"]   # asserts in tests; services bind 0.0.0.0 inside containers
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S105", "S106"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+plugins = ["pydantic.mypy"]
+namespace_packages = true
+explicit_package_bases = true
+exclude = ["/tests/", "^tests/", "^apps/", "^agents/"]
+
+[[tool.mypy.overrides]]
+module = ["docker.*", "kubernetes.*", "croniter.*", "pgvector.*", "testcontainers.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib -q"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["packages", "services"]
+markers = [
+    "docker: needs a Docker daemon",
+    "e2e: needs the running stack (make up)",
+    "k8s: needs a Kubernetes cluster (P3)",
+    "perf: performance tests",
+]
+
+[tool.coverage.run]
+source = ["packages", "services"]
+omit = ["*/tests/*"]

@@ -1,0 +1,30 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+dist/
+build/
+*.egg-info/
+# Node
+node_modules/
+apps/web/dist/
+apps/web/playwright-report/
+apps/web/test-results/
+# Env & secrets
+.env
+.env.*
+!.env.example
+*.pem
+# Terraform
+infra/terraform/.terraform/
+infra/terraform/*.tfstate*
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
