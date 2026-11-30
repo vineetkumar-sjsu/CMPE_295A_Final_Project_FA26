@@ -19,6 +19,8 @@ dependencies = [
     "sse-starlette>=3.7,<4",
     "email-validator>=2.4,<3",
     "stripe>=17.1,<18",
+    "pyyaml>=6.0.4,<7",
+    "httpx>=0.29,<0.30",
 ]
 
 [build-system]
