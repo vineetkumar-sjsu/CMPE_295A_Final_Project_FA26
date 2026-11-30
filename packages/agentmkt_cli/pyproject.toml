@@ -1,0 +1,23 @@
+[project]
+name = "agentmkt-cli"
+version = "0.1.0"
+description = "The `agentmkt` command-line tool."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "agentmkt-sdk",
+    "am-manifest",
+    "agentmkt-testkit",
+    "click>=8.5,<9",
+    "pyyaml>=6.0.4,<7",
+    "httpx>=0.29,<0.30",
+]
+
+[project.scripts]
+agentmkt = "agentmkt_cli.main:cli"
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agentmkt_cli"]

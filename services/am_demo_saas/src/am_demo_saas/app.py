@@ -1,0 +1,11 @@
+from am_common.app import create_base_app
+from fastapi import FastAPI
+
+from am_demo_saas import __version__
+from am_demo_saas.settings import Settings
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+    app = create_base_app(service_name=settings.service_name, version=__version__)
+    return app
