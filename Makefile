@@ -34,11 +34,11 @@ reset: ## Stop the stack and delete its data volumes, then start again
 logs: ## Follow logs (S=service to filter)
 	$(COMPOSE) logs -f $(S)
 
-migrate: ## Apply database migrations (P1-VK-02)
-	@echo "not yet implemented (P1-VK-02)"
+migrate: ## Apply database migrations (control-api also does this on start)
+	$(COMPOSE) exec control-api python -m am_control.migrate
 
-seed: ## Create demo users and publish phase agents (P1-VK-09)
-	@echo "not yet implemented (P1-VK-09)"
+seed: ## Create demo users and publish phase agents (docs/plan/02 §7)
+	$(UV) run python scripts/seed.py
 
 lint: ## ruff, mypy, eslint, tsc
 	$(UV) run ruff check .
