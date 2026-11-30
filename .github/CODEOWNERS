@@ -1,0 +1,36 @@
+# Replace @NG-GITHUB / @VK-GITHUB / @SP-GITHUB with real GitHub usernames (docs/plan/02 §2).
+*                                   @VK-GITHUB @SP-GITHUB @NG-GITHUB
+/services/am_control/               @VK-GITHUB
+/packages/am_common/                @VK-GITHUB
+/packages/am_policy/                @VK-GITHUB
+/infra/                             @VK-GITHUB
+/Makefile                           @VK-GITHUB
+/docker-compose.yml                 @VK-GITHUB
+/.github/                           @VK-GITHUB
+/pyproject.toml                     @VK-GITHUB
+/uv.lock                            @VK-GITHUB
+/scripts/                           @VK-GITHUB
+/tests/e2e/                         @VK-GITHUB
+/contracts/schemas/policy.schema.json @VK-GITHUB
+/services/am_broker/                @SP-GITHUB
+/services/am_demo_saas/             @SP-GITHUB
+/packages/demo_saas_core/           @SP-GITHUB
+/packages/am_mcp_facade/            @SP-GITHUB
+/apps/web/                          @SP-GITHUB
+/contracts/tools/                   @SP-GITHUB
+/packages/agentmkt/                 @NG-GITHUB
+/packages/agentmkt_cli/             @NG-GITHUB
+/packages/agentmkt_testkit/         @NG-GITHUB
+/packages/am_manifest/              @NG-GITHUB
+/packages/am_llm_rules/             @NG-GITHUB
+/services/am_runtime/               @NG-GITHUB
+/services/am_llm_gateway/           @NG-GITHUB
+/agents/                            @NG-GITHUB
+/evaluation/                        @NG-GITHUB
+/contracts/schemas/agent-manifest.schema.json @NG-GITHUB
+/contracts/schemas/run-event.schema.json      @NG-GITHUB
+/contracts/schemas/scenario.schema.json       @NG-GITHUB
+# Shared contracts and plan: every owner reviews.
+/packages/am_contracts/             @VK-GITHUB @SP-GITHUB @NG-GITHUB
+/contracts/openapi/                 @VK-GITHUB @SP-GITHUB @NG-GITHUB
+/docs/plan/                         @VK-GITHUB @SP-GITHUB @NG-GITHUB
