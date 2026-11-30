@@ -1,0 +1,77 @@
+# Test fixture in the format of docs/plan/05 §6.1 (the real catalog is SP's contracts/tools/).
+version: 1
+connectors:
+  helpdesk: {title: "Helpdesk (sandbox)", live_backend: false}
+  stripe: {title: "Stripe (test mode)", live_backend: true}
+  market: {title: "Market data (sandbox)", live_backend: false}
+  tax: {title: "Tax tables (platform)", live_backend: false, local: true}
+tools:
+  - name: helpdesk.list_tickets
+    title: Read your support tickets
+    description: List tickets in your helpdesk with their subject, text and status.
+    risk: low
+    side_effect: false
+    phase: 1
+    input_schema: {type: object}
+    output_schema: {type: object}
+  - name: helpdesk.get_ticket
+    title: Read one support ticket
+    description: Read a ticket and its comments.
+    risk: low
+    side_effect: false
+    phase: 1
+    input_schema: {type: object}
+    output_schema: {type: object}
+  - name: helpdesk.reply_ticket
+    title: Reply to support tickets
+    description: Post a reply to a ticket and change its status.
+    risk: medium
+    side_effect: true
+    phase: 1
+    facts: []
+    monetary_fact: null
+    always_requires_approval: false
+    approval_title: "Reply to ticket {args.ticket_id}"
+    consequence: The customer will receive this reply by email.
+    input_schema: {type: object}
+    output_schema: {type: object}
+  - name: helpdesk.escalate_ticket
+    title: Escalate support tickets
+    description: Mark a ticket as escalated with a note.
+    risk: low
+    side_effect: true
+    phase: 1
+    facts: []
+    input_schema: {type: object}
+    output_schema: {type: object}
+  - name: stripe.find_customer
+    title: Look up customers
+    description: Find a customer by email.
+    risk: low
+    side_effect: false
+    phase: 2
+    input_schema: {type: object}
+    output_schema: {type: object}
+  - name: stripe.create_refund
+    title: Refund charges
+    description: Refund all or part of a charge.
+    risk: high
+    side_effect: true
+    phase: 2
+    monetary_fact: amount_cents
+    facts: [amount_cents]
+    always_requires_approval: false
+    approval_title: "Refund {facts.amount_cents_usd} on charge {args.charge_id}"
+    consequence: Money will be returned to the customer's card. This cannot be undone.
+    input_schema: {type: object}
+    output_schema: {type: object}
+  - name: stripe.finalize_invoice
+    title: Finalize invoices
+    description: Finalize and send an invoice.
+    risk: high
+    side_effect: true
+    phase: 3
+    facts: [total_cents]
+    always_requires_approval: true
+    input_schema: {type: object}
+    output_schema: {type: object}
