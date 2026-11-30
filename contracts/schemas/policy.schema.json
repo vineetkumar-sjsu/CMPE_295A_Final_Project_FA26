@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentmkt.local/schemas/policy.schema.json",
+  "title": "Policy",
+  "description": "Per-installation policy (docs/plan/05 §7.1). An empty object means all defaults. Owner: VK.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "timezone": {"type": "string", "minLength": 1, "default": "UTC", "description": "IANA timezone"},
+    "spend_cap_cents_per_day": {"type": ["integer", "null"], "minimum": 0, "default": null},
+    "max_side_effects_per_day": {"type": ["integer", "null"], "minimum": 0, "default": null},
+    "working_hours": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["days", "start", "end"],
+          "properties": {
+            "days": {"type": "array", "minItems": 1, "maxItems": 7, "uniqueItems": true,
+                     "items": {"type": "integer", "minimum": 1, "maximum": 7}},
+            "start": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"},
+            "end": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}
+          }
+        }
+      ],
+      "default": null
+    },
+    "approval_rules": {
+      "type": "array",
+      "maxItems": 20,
+      "default": [],
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tool", "always"],
+            "properties": {"tool": {"type": "string"}, "always": {"const": true}}
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tool", "fact", "op", "value"],
+            "properties": {
+              "tool": {"type": "string"},
+              "fact": {"type": "string"},
+              "op": {"enum": ["gt", "gte", "lt", "lte", "eq"]},
+              "value": {"type": "number"}
+            }
+          }
+        ]
+      }
+    },
+    "blocked_tools": {"type": "array", "items": {"type": "string"}, "default": []}
+  }
+}
