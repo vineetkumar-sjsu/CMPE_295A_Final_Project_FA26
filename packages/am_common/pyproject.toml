@@ -1,0 +1,20 @@
+[project]
+name = "am-common"
+version = "0.1.0"
+description = "Shared service plumbing: settings, logging, errors, request ids, health, internal auth."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi>=0.165,<0.166",
+    "pydantic>=2.14,<3",
+    "pydantic-settings>=2.16,<3",
+    "structlog>=26.1,<27",
+    "httpx>=0.29,<0.30",
+    "uvicorn[standard]>=0.55,<0.56",
+]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/am_common"]

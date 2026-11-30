@@ -1,0 +1,16 @@
+[project]
+name = "am-llm-rules"
+version = "0.1.0"
+description = "Deterministic mock-LLM rule engine shared by llm-gateway and the test kit (docs/plan/06 §2.5)."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "am-contracts",
+    "jsonschema>=4.26,<5",
+]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/am_llm_rules"]
