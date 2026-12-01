@@ -133,7 +133,7 @@ export function UsagePage() {
               <div className="mt-2 max-h-80 overflow-auto">
                 <table className="w-full text-left text-sm">
                   <caption className="sr-only">Daily runs and AI cost</caption>
-                  <thead className="bg-gray-50 text-xs text-gray-700 uppercase">
+                  <thead className="bg-blue-50 text-xs font-semibold text-blue-950">
                     <tr>
                       <th scope="col" className={th}>
                         Date
@@ -169,7 +169,7 @@ export function UsagePage() {
               <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
                 <table className="w-full text-left text-sm">
                   <caption className="sr-only">Usage by installation</caption>
-                  <thead className="bg-gray-50 text-xs text-gray-700 uppercase">
+                  <thead className="bg-blue-50 text-xs font-semibold text-blue-950">
                     <tr>
                       <th scope="col" className={th}>
                         Installation

@@ -116,7 +116,7 @@ export function ArtifactContent({ mediaType, content }: { mediaType: string; con
     return (
       <div className="overflow-x-auto">
         <table className="min-w-full text-left text-xs">
-          <thead className="bg-gray-50">
+          <thead className="bg-blue-50 text-blue-950">
             <tr>
               {header.map((h, i) => (
                 <th key={i} scope="col" className="border border-gray-200 px-2 py-1">

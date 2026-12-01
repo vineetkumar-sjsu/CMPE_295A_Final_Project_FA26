@@ -66,7 +66,7 @@ export function DeveloperHomePage() {
         <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">My agents</caption>
-            <thead className="bg-gray-50 text-xs text-gray-700 uppercase">
+            <thead className="bg-blue-50 text-xs font-semibold text-blue-950">
               <tr>
                 <th scope="col" className="px-3 py-2">
                   Slug
@@ -183,7 +183,7 @@ export function DeveloperAgentPage() {
         <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Versions of {a.name}</caption>
-            <thead className="bg-gray-50 text-xs text-gray-700 uppercase">
+            <thead className="bg-blue-50 text-xs font-semibold text-blue-950">
               <tr>
                 <th scope="col" className="px-3 py-2">
                   Version

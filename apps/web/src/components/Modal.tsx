@@ -54,7 +54,7 @@ export function Modal({
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/50 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4 backdrop-blur-sm">
       <div
         ref={dialogRef}
         role="dialog"

@@ -636,7 +636,7 @@ export function SchedulesTab({ inst }: { inst: Installation }) {
           <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Schedules</caption>
-              <thead className="bg-gray-50 text-xs text-gray-700 uppercase">
+              <thead className="bg-blue-50 text-xs font-semibold text-blue-950">
                 <tr>
                   <th scope="col" className={th}>
                     When
@@ -769,7 +769,7 @@ export function WebhooksTab({ inst }: { inst: Installation }) {
           <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Webhooks</caption>
-              <thead className="bg-gray-50 text-xs text-gray-700 uppercase">
+              <thead className="bg-blue-50 text-xs font-semibold text-blue-950">
                 <tr>
                   <th scope="col" className={th}>
                     URL
@@ -945,7 +945,7 @@ export function KnowledgeTab({ inst }: { inst: Installation }) {
           <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Knowledge documents</caption>
-              <thead className="bg-gray-50 text-xs text-gray-700 uppercase">
+              <thead className="bg-blue-50 text-xs font-semibold text-blue-950">
                 <tr>
                   <th scope="col" className={th}>
                     File

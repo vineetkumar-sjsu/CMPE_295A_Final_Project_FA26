@@ -48,7 +48,7 @@ function PreviewBlockView({ block }: { block: PreviewBlock }) {
           aria-label="Preview table"
         >
           <table className="w-max min-w-full text-left text-sm">
-            <thead className="bg-gray-50 text-xs text-gray-700">
+            <thead className="bg-blue-50 text-xs font-semibold text-blue-950">
               <tr>
                 {(block.columns ?? []).map((c, i) => (
                   <th key={i} scope="col" className="px-3 py-2 whitespace-nowrap">

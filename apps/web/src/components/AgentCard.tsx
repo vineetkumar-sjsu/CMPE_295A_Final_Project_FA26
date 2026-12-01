@@ -12,16 +12,26 @@ export function trustBadge(trust: TrustSummary | null | undefined): { label: str
   return { label: `Reliability ${pct}%`, tone };
 }
 
+/** Decorative stripe colour per category (visual only). */
+const CATEGORY_STRIPES: Record<string, string> = {
+  support: "border-t-green-500",
+  finance: "border-t-amber-400",
+  billing: "border-t-amber-400",
+  accounting: "border-t-amber-400",
+  sales: "border-t-purple-500",
+  marketing: "border-t-purple-500",
+};
+
 export function AgentCard({ agent }: { agent: AgentSummary }) {
   const trust = trustBadge(agent.trust);
   const modes = agent.latest_version?.modes ?? [];
   return (
     <Link
       to={`/marketplace/${agent.slug}`}
-      className="flex h-full flex-col rounded-lg border border-gray-200 bg-white p-4 shadow-sm transition-shadow hover:border-gray-300 hover:shadow-md"
+      className={`flex h-full flex-col rounded-xl border border-t-4 border-gray-200 bg-white p-4 shadow-[0_1px_3px_rgb(30_27_75/0.07)] transition-shadow hover:border-x-blue-300 hover:border-b-blue-300 hover:shadow-lg hover:shadow-blue-950/10 ${CATEGORY_STRIPES[agent.category] ?? "border-t-blue-500"}`}
     >
       <div className="flex items-start justify-between gap-2">
-        <h2 className="text-base font-semibold text-gray-950">{agent.name}</h2>
+        <h2 className="text-base font-bold text-gray-950">{agent.name}</h2>
         {agent.installed && <Badge tone="blue">Installed</Badge>}
       </div>
       <p className="mt-0.5 text-xs text-gray-700">by {agent.publisher_name}</p>
@@ -33,7 +43,7 @@ export function AgentCard({ agent }: { agent: AgentSummary }) {
         ))}
       </div>
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4 text-sm">
-        <span className="font-medium text-gray-900">
+        <span className="font-semibold text-blue-900">
           {formatPricing(agent.latest_version?.pricing)}
         </span>
         <span className="flex items-center gap-1.5">

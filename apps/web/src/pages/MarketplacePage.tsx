@@ -13,8 +13,8 @@ export const SEARCH_DEBOUNCE_MS = 300;
 function chipClass(active: boolean): string {
   return `rounded-full border px-3 py-1 text-sm font-medium ${
     active
-      ? "border-gray-900 bg-gray-900 text-white"
-      : "border-gray-300 bg-white text-gray-900 hover:bg-gray-100"
+      ? "border-blue-700 bg-blue-700 text-white shadow-sm shadow-blue-900/20"
+      : "border-gray-300 bg-white text-gray-900 hover:border-blue-300 hover:bg-blue-50"
   }`;
 }
 

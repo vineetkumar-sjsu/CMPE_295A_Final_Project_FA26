@@ -6,14 +6,15 @@ import { Link, type LinkProps } from "react-router";
 export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
 
 const BASE =
-  "inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium " +
+  "inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium " +
   "transition-colors disabled:cursor-not-allowed disabled:opacity-60";
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-blue-700 text-white hover:bg-blue-800",
-  secondary: "border border-gray-300 bg-white text-gray-900 hover:bg-gray-50",
-  danger: "bg-red-700 text-white hover:bg-red-800",
-  ghost: "text-blue-800 hover:bg-blue-50",
+  primary: "bg-blue-700 text-white shadow-sm shadow-blue-900/20 hover:bg-blue-800",
+  secondary:
+    "border border-gray-300 bg-white text-gray-900 shadow-xs hover:border-blue-300 hover:bg-blue-50",
+  danger: "bg-red-700 text-white shadow-sm shadow-red-900/20 hover:bg-red-800",
+  ghost: "text-blue-800 hover:bg-blue-100",
 };
 
 export function buttonClass(variant: ButtonVariant = "secondary", extra = ""): string {
@@ -90,7 +91,7 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold text-gray-950">{title}</h1>
+        <h1 className="text-[1.7rem] leading-tight font-bold text-gray-950">{title}</h1>
         {subtitle && <div className="mt-1 text-sm text-gray-700">{subtitle}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -112,7 +113,7 @@ export function Card({
 }) {
   return (
     <As
-      className={`rounded-lg border border-gray-200 bg-white p-4 shadow-sm ${className}`}
+      className={`rounded-xl border border-gray-200 bg-white p-4 shadow-[0_1px_3px_rgb(30_27_75/0.07)] ${className}`}
       {...rest}
     >
       {children}
@@ -122,7 +123,7 @@ export function Card({
 
 export function EmptyState({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-dashed border-gray-300 p-8 text-center text-sm text-gray-700">
+    <div className="rounded-xl border-2 border-dashed border-blue-200 bg-white/60 p-8 text-center text-sm text-gray-700">
       {children}
     </div>
   );
@@ -130,5 +131,5 @@ export function EmptyState({ children }: { children: ReactNode }) {
 
 /** Labelled native select with consistent styling. */
 export const inputClass =
-  "block w-full rounded-md border border-gray-400 bg-white px-3 py-2 text-sm text-gray-950 " +
+  "block w-full rounded-lg border border-gray-400 bg-white px-3 py-2 text-sm text-gray-950 " +
   "placeholder:text-gray-500";

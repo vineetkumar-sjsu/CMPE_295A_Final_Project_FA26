@@ -8,6 +8,17 @@ import { hasRole, useLogout, useMe } from "../features/auth/hooks";
 import { ErrorBanner } from "./ErrorBanner";
 import { Spinner, buttonClass } from "./ui";
 
+/** Decorative logo: three stacked bars in the brand colours. */
+function BrandMark({ size = "size-6" }: { size?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={size}>
+      <rect x="2" y="3" width="20" height="5" rx="2.5" fill="var(--color-blue-400)" />
+      <rect x="2" y="10" width="14" height="5" rx="2.5" fill="var(--color-green-400)" />
+      <rect x="2" y="17" width="8" height="5" rx="2.5" fill="var(--color-amber-400)" />
+    </svg>
+  );
+}
+
 export type Area = "console" | "developer" | "admin";
 
 interface AreaDef {
@@ -60,8 +71,10 @@ export function areaForPath(pathname: string): Area {
 }
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `block rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap ${
-    isActive ? "bg-blue-50 text-blue-900" : "text-gray-800 hover:bg-gray-100"
+  `block rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors ${
+    isActive
+      ? "bg-white text-blue-800 shadow-[inset_3px_0_0_var(--color-blue-600),0_1px_3px_rgb(30_27_75/0.08)]"
+      : "text-gray-700 hover:bg-blue-100/60 hover:text-blue-900"
   }`;
 
 function ApprovalsBell() {
@@ -72,7 +85,7 @@ function ApprovalsBell() {
     <Link
       to="/approvals"
       aria-label={`Approvals, ${text} open`}
-      className="relative inline-flex size-9 items-center justify-center rounded-md text-gray-800 hover:bg-gray-100"
+      className="relative inline-flex size-9 items-center justify-center rounded-lg text-blue-100 hover:bg-white/10 hover:text-white"
     >
       <svg
         aria-hidden="true"
@@ -87,7 +100,7 @@ function ApprovalsBell() {
       {count > 0 && (
         <span
           data-testid="approvals-count"
-          className="absolute -top-1 -right-1 min-w-5 rounded-full bg-red-700 px-1 text-center text-xs leading-5 font-semibold text-white"
+          className="absolute -top-1 -right-1 min-w-5 rounded-full bg-amber-400 px-1 text-center text-xs leading-5 font-bold text-gray-950 ring-2 ring-ink"
         >
           {text}
         </span>
@@ -123,15 +136,21 @@ function UserMenu({ user }: { user: User }) {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex max-w-48 items-center gap-1 rounded-md px-2 py-1.5 text-sm font-medium text-gray-900 hover:bg-gray-100"
+        className="inline-flex max-w-48 items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-white hover:bg-white/10"
       >
+        <span
+          aria-hidden="true"
+          className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-blue-400 text-xs font-bold text-ink"
+        >
+          {user.display_name.slice(0, 1).toUpperCase()}
+        </span>
         <span className="truncate">{user.display_name}</span>
         <span aria-hidden="true">▾</span>
       </button>
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-40 mt-1 w-56 rounded-md border border-gray-200 bg-white p-1 shadow-lg"
+          className="absolute right-0 z-40 mt-1 w-56 rounded-xl border border-gray-200 bg-white p-1 shadow-lg shadow-blue-950/10"
         >
           <p className="truncate px-3 py-2 text-xs text-gray-700">{user.email}</p>
           <button
@@ -140,7 +159,7 @@ function UserMenu({ user }: { user: User }) {
             onClick={() =>
               logout.mutate(undefined, { onSettled: () => navigate("/login", { replace: true }) })
             }
-            className="block w-full rounded-md px-3 py-2 text-left text-sm text-gray-900 hover:bg-gray-100"
+            className="block w-full rounded-lg px-3 py-2 text-left text-sm text-gray-900 hover:bg-blue-50"
           >
             Sign out
           </button>
@@ -160,16 +179,20 @@ export function AppLayout() {
   const current = AREAS.find((a) => a.id === area)!;
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-canvas">
       <a
         href="#main"
         className="sr-only z-50 rounded bg-white px-3 py-2 focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
       >
         Skip to content
       </a>
-      <header className="border-b border-gray-200 bg-white">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
-          <Link to="/" className="text-lg font-bold text-gray-950">
+      <header className="on-ink bg-ink text-white shadow-md shadow-blue-950/20">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5">
+          <Link
+            to="/"
+            className="flex items-center gap-2 text-lg font-bold tracking-tight text-white"
+          >
+            <BrandMark />
             AgentMkt
           </Link>
           <nav aria-label="Areas" className="flex flex-1 gap-1">
@@ -178,15 +201,17 @@ export function AppLayout() {
                 key={a.id}
                 to={a.home}
                 aria-current={a.id === area ? "page" : undefined}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium ${
-                  a.id === area ? "bg-gray-900 text-white" : "text-gray-800 hover:bg-gray-100"
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                  a.id === area
+                    ? "bg-white/15 text-white ring-1 ring-white/25 ring-inset"
+                    : "text-blue-100 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 {a.label}
               </Link>
             ))}
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             {hasRole(user, "buyer") && <ApprovalsBell />}
             <UserMenu user={user} />
           </div>
@@ -248,10 +273,16 @@ export function RequireRole({ role }: { role: Role }) {
 /** Centered shell for /login and /signup. */
 export function PublicLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen items-start justify-center bg-gray-50 px-4 py-12">
+    <div className="on-ink flex min-h-screen items-start justify-center bg-ink px-4 py-12">
       <main id="main" className="w-full max-w-md">
-        <p className="mb-6 text-center text-2xl font-bold text-gray-950">AgentMkt</p>
-        <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">{children}</div>
+        <p className="mb-2 flex items-center justify-center gap-2.5 text-2xl font-bold tracking-tight text-white">
+          <BrandMark size="size-8" />
+          AgentMkt
+        </p>
+        <p className="mb-6 text-center text-sm text-blue-200">
+          Hire AI agents for your business, with you approving what matters.
+        </p>
+        <div className="rounded-2xl bg-white p-6 shadow-xl shadow-black/30">{children}</div>
       </main>
     </div>
   );

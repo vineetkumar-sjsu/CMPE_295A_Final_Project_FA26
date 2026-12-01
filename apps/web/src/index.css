@@ -3,17 +3,72 @@
 @theme {
   /* Approval buttons stack at ≤ 480 px and sit in a row above it (08 §3.6). */
   --breakpoint-xs: 30.0625rem;
+
+  /* Brand palette. Components keep the semantic Tailwind names (blue = primary, green = success,
+     gray = neutral); the theme maps them to an indigo primary, emerald success and cool slate
+     neutrals, so every screen picks up the palette without per-component changes. */
+  --color-blue-50: oklch(96.2% 0.018 272.314);
+  --color-blue-100: oklch(93% 0.034 272.788);
+  --color-blue-200: oklch(87% 0.065 274.039);
+  --color-blue-300: oklch(78.5% 0.115 274.713);
+  --color-blue-400: oklch(67.3% 0.182 276.935);
+  --color-blue-500: oklch(58.5% 0.233 277.117);
+  --color-blue-600: oklch(51.1% 0.262 276.966);
+  --color-blue-700: oklch(45.7% 0.24 277.023);
+  --color-blue-800: oklch(39.8% 0.195 277.366);
+  --color-blue-900: oklch(35.9% 0.144 278.697);
+  --color-blue-950: oklch(25.7% 0.09 281.288);
+
+  --color-green-50: oklch(97.9% 0.021 166.113);
+  --color-green-100: oklch(95% 0.052 163.051);
+  --color-green-200: oklch(90.5% 0.093 164.15);
+  --color-green-300: oklch(84.5% 0.143 164.978);
+  --color-green-400: oklch(76.5% 0.177 163.223);
+  --color-green-500: oklch(69.6% 0.17 162.48);
+  --color-green-600: oklch(59.6% 0.145 163.225);
+  --color-green-700: oklch(50.8% 0.118 165.612);
+  --color-green-800: oklch(43.2% 0.095 166.913);
+  --color-green-900: oklch(37.8% 0.077 168.94);
+  --color-green-950: oklch(26.2% 0.051 172.552);
+
+  --color-gray-50: oklch(98.4% 0.003 247.858);
+  --color-gray-100: oklch(96.8% 0.007 247.896);
+  --color-gray-200: oklch(92.9% 0.013 255.508);
+  --color-gray-300: oklch(86.9% 0.022 252.894);
+  --color-gray-400: oklch(70.4% 0.04 256.788);
+  --color-gray-500: oklch(55.4% 0.046 257.417);
+  --color-gray-600: oklch(44.6% 0.043 257.281);
+  --color-gray-700: oklch(37.2% 0.044 257.287);
+  --color-gray-800: oklch(27.9% 0.041 260.031);
+  --color-gray-900: oklch(20.8% 0.042 265.755);
+  --color-gray-950: oklch(12.9% 0.042 264.695);
+
+  /* The app frame: a deep indigo top bar over a faintly lavender canvas. */
+  --color-ink: oklch(24% 0.075 280);
+  --color-ink-soft: oklch(32% 0.09 280);
+  --color-canvas: oklch(97.6% 0.008 277);
 }
 
 @layer base {
   body {
-    @apply bg-gray-50 text-gray-950 antialiased;
+    @apply bg-canvas text-gray-950 antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply tracking-tight;
   }
 
   /* Visible focus ring on every interactive element (08 §1 accessibility). */
   :focus-visible {
-    outline: 2px solid var(--color-blue-700);
+    outline: 2px solid var(--color-blue-600);
     outline-offset: 2px;
+  }
+
+  /* On the dark frame the ring is light, so it stays visible. */
+  .on-ink :focus-visible {
+    outline-color: var(--color-blue-200);
   }
 }
 
@@ -78,7 +133,7 @@
   @apply text-blue-800 underline;
 }
 .markdown code {
-  @apply rounded bg-gray-100 px-1 font-mono text-[0.85em];
+  @apply rounded bg-blue-50 text-blue-950 px-1 font-mono text-[0.85em];
 }
 .markdown pre {
   @apply overflow-x-auto rounded bg-gray-100 p-3;
@@ -91,5 +146,5 @@
   @apply border border-gray-200 px-2 py-1;
 }
 .markdown blockquote {
-  @apply border-l-4 border-gray-300 pl-3 text-gray-800;
+  @apply border-l-4 border-blue-300 pl-3 text-gray-800;
 }

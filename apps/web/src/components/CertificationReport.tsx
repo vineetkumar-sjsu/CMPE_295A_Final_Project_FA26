@@ -58,7 +58,7 @@ function TrialsTable({ trials }: { trials: CertificationTrial[] }) {
     <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
       <table className="w-full text-left text-sm">
         <caption className="sr-only">Certification trials</caption>
-        <thead className="bg-gray-50 text-xs text-gray-700 uppercase">
+        <thead className="bg-blue-50 text-xs font-semibold text-blue-950">
           <tr>
             <th scope="col" className={th}>
               Scenario
@@ -196,7 +196,7 @@ export function CertificationReport({ report }: { report: Report }) {
           <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Scenario failures</caption>
-              <thead className="bg-gray-50 text-xs text-gray-700 uppercase">
+              <thead className="bg-blue-50 text-xs font-semibold text-blue-950">
                 <tr>
                   <th scope="col" className={th}>
                     Scenario
