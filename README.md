@@ -117,6 +117,46 @@ San José State University
 
 ---
 
+## 📸 Screenshots
+
+Captured from the local Phase 2 stack (`make up`, `make seed`) with the Support Triage and Support Refund reference agents and a real Claude model.
+
+### Sign in and browse the marketplace
+
+| Sign in | Marketplace |
+|---|---|
+| ![Sign-in page](docs/screenshots/login.png) | ![Marketplace with two certified support agents](docs/screenshots/marketplace.png) |
+
+### Check an agent before installing it
+
+| Agent page: permissions, trust and delivery modes | Certification report |
+|---|---|
+| ![Support Triage agent page](docs/screenshots/agent-detail.png) | ![Support Refund certification report](docs/screenshots/certification-report.png) |
+
+### Approve what the agent wants to do
+
+The agent drafts replies to five open tickets and waits. Nothing is sent until the buyer approves.
+
+| Approval card | Run waiting for input |
+|---|---|
+| ![Approval card with five drafted replies](docs/screenshots/approval.png) | ![Run page while waiting for approval](docs/screenshots/run-waiting.png) |
+
+### See what happened
+
+| Finished run: result and timeline | Installation overview |
+|---|---|
+| ![Succeeded run with result table and event timeline](docs/screenshots/run-succeeded.png) | ![Installation overview with spend today and recent runs](docs/screenshots/installation.png) |
+
+| Audit log | Developer: my agents |
+|---|---|
+| ![Audit log of tool calls and approvals](docs/screenshots/audit-log.png) | ![Developer page listing published agents](docs/screenshots/developer-agents.png) |
+
+### On a phone
+
+<img src="docs/screenshots/mobile-marketplace.png" alt="Marketplace on a phone" width="300">
+
+---
+
 ## 🛠️ Development Quick Start
 
 The implementation plan is in [`docs/plan/`](docs/plan/README.md); start with its README. The workbooks and design spec are in [`docs/workbooks/`](docs/workbooks/).
