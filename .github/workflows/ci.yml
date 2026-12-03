@@ -60,3 +60,31 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v7
         with: {name: compose-logs, path: compose-logs.txt}
+
+  # P2-NG-02 (owner NG): the runtime hardening suite (docs/plan/06 §1.3 tests 1-7) under gVisor.
+  sandbox-gvisor:
+    runs-on: ubuntu-24.04
+    needs: [unit]
+    env:
+      GVISOR_RELEASE: "20261123.2"  # docs/plan/02 §4.1: release-20261123.2
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install gVisor (runsc) from the pinned apt release
+        run: |
+          curl -fsSL https://gvisor.dev/archive.key \
+            | sudo gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases ${GVISOR_RELEASE} main" \
+            | sudo tee /etc/apt/sources.list.d/gvisor.list
+          sudo apt-get update
+          sudo apt-get install -y runsc
+          runsc --version
+          runsc --version | grep -q "release-${GVISOR_RELEASE}"
+      - name: Register runsc with Docker
+        run: |
+          sudo runsc install
+          sudo systemctl restart docker
+          docker info --format '{{json .Runtimes}}' | grep -q runsc
+      - uses: astral-sh/setup-uv@v10.4.0
+        with: {version: "${{ env.UV_VERSION }}"}
+      - run: uv sync --locked
+      - run: AM_OCI_RUNTIME=runsc make verify-sandbox
