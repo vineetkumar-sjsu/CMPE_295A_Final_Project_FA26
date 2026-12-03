@@ -4,6 +4,7 @@ Callers: broker (chat), control-api and worker (embed, per-run mock rules).
 """
 
 import asyncio
+from pathlib import Path
 from uuid import UUID
 
 from am_common.auth import internal_token_dependency
@@ -25,7 +26,12 @@ from am_llm_gateway.stores import RunRulesStore
 
 
 def build_router(
-    internal_token: str, service: ChatService, run_rules: RunRulesStore, embed_backend: str
+    internal_token: str,
+    service: ChatService,
+    run_rules: RunRulesStore,
+    embed_backend: str,
+    *,
+    embed_cache_dir: Path | None = None,
 ) -> APIRouter:
     router = APIRouter(
         prefix="/internal/v1", dependencies=[Depends(internal_token_dependency(internal_token))]
@@ -40,7 +46,9 @@ def build_router(
     async def embed(body: EmbedRequest) -> EmbedResponse:
         """384-dimensional L2-normalised embeddings."""
         try:
-            vectors, model = await asyncio.to_thread(embeddings.embed, body.texts, embed_backend)
+            vectors, model = await asyncio.to_thread(
+                embeddings.embed, body.texts, embed_backend, cache_dir=embed_cache_dir
+            )
         except embeddings.EmbeddingsUnavailable as exc:
             raise ApiError(503, "MODEL_UNAVAILABLE", str(exc)) from exc
         return EmbedResponse(vectors=vectors, model=model)

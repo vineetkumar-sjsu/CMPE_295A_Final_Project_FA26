@@ -20,6 +20,9 @@ class Settings(BaseServiceSettings):
     llm_mock_rules_path: Path = SERVICE_ROOT / "config" / "mock_rules.yaml"
     llm_monthly_budget_micros: int = 50_000_000
     embed_backend: Literal["mock", "fastembed"] = "mock"
+    #: Not in docs/plan/02 §6: fastembed model cache. Default `<data_dir>/llm-gateway/models`; the
+    #: image sets it to a directory pre-filled at build time (06 §2.7).
+    fastembed_cache_dir: Path | None = None
     #: Not in docs/plan/02 §6: location of the profile/price table (06 §2.2).
     llm_models_path: Path = SERVICE_ROOT / "config" / "models.yaml"
 
