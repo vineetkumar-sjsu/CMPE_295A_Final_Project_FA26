@@ -1,4 +1,447 @@
 {
+  "components": {
+    "schemas": {
+      "BuildAccepted": {
+        "description": "`202` response of `POST /internal/v1/builds`.",
+        "properties": {
+          "build_id": {
+            "title": "Build Id",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BuildState"
+          }
+        },
+        "required": [
+          "build_id",
+          "state"
+        ],
+        "title": "BuildAccepted",
+        "type": "object"
+      },
+      "BuildCreate": {
+        "additionalProperties": false,
+        "description": "`POST /internal/v1/builds`. Idempotent by `version_id`.",
+        "properties": {
+          "agent_slug": {
+            "pattern": "^[a-z][a-z0-9-]{2,62}$",
+            "title": "Agent Slug",
+            "type": "string"
+          },
+          "bundle_path": {
+            "description": "Relative to AM_DATA_DIR",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Bundle Path",
+            "type": "string"
+          },
+          "entrypoint_module": {
+            "pattern": "^[a-z_][a-z0-9_]{0,62}$",
+            "title": "Entrypoint Module",
+            "type": "string"
+          },
+          "version": {
+            "pattern": "^\\d+\\.\\d+\\.\\d+$",
+            "title": "Version",
+            "type": "string"
+          },
+          "version_id": {
+            "format": "uuid",
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_id",
+          "agent_slug",
+          "version",
+          "bundle_path",
+          "entrypoint_module"
+        ],
+        "title": "BuildCreate",
+        "type": "object"
+      },
+      "BuildState": {
+        "enum": [
+          "queued",
+          "building",
+          "succeeded",
+          "failed"
+        ],
+        "title": "BuildState",
+        "type": "string"
+      },
+      "BuildStatus": {
+        "description": "`GET /internal/v1/builds/{build_id}`.",
+        "properties": {
+          "build_id": {
+            "title": "Build Id",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "image_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Digest"
+          },
+          "image_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Ref"
+          },
+          "log_tail": {
+            "default": "",
+            "description": "Last 200 lines of the build log",
+            "title": "Log Tail",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BuildState"
+          },
+          "version_id": {
+            "format": "uuid",
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "build_id",
+          "version_id",
+          "state"
+        ],
+        "title": "BuildStatus",
+        "type": "object"
+      },
+      "Capacity": {
+        "description": "`GET /internal/v1/capacity`.",
+        "properties": {
+          "agent_network_internal": {
+            "title": "Agent Network Internal",
+            "type": "boolean"
+          },
+          "oci_runtime": {
+            "title": "Oci Runtime",
+            "type": "string"
+          },
+          "per_run_networks": {
+            "title": "Per Run Networks",
+            "type": "boolean"
+          },
+          "running_containers": {
+            "title": "Running Containers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "running_containers",
+          "oci_runtime",
+          "per_run_networks",
+          "agent_network_internal"
+        ],
+        "title": "Capacity",
+        "type": "object"
+      },
+      "ContainerCreate": {
+        "additionalProperties": false,
+        "description": "`POST /internal/v1/containers`.\n\n`env` must contain exactly the keys in `ALLOWED_ENV_KEYS` (else `ENV_NOT_ALLOWED`).\n`image_ref` must be digest-pinned under `AM_REGISTRY_PREFIX` (else `IMAGE_NOT_ALLOWED`).",
+        "properties": {
+          "attempt": {
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "deadline_s": {
+            "description": "AM_RUN_MAX_WALL_S minus the run's age (04 \u00a74.1)",
+            "maximum": 172800.0,
+            "minimum": 60.0,
+            "title": "Deadline S",
+            "type": "integer"
+          },
+          "env": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Env",
+            "type": "object"
+          },
+          "image_ref": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Image Ref",
+            "type": "string"
+          },
+          "resources": {
+            "$ref": "#/components/schemas/ContainerResources"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "attempt",
+          "image_ref",
+          "env",
+          "resources",
+          "deadline_s"
+        ],
+        "title": "ContainerCreate",
+        "type": "object"
+      },
+      "ContainerCreated": {
+        "description": "`201` (created) or `200` (already existed) response of `POST /internal/v1/containers`.",
+        "properties": {
+          "container_ref": {
+            "title": "Container Ref",
+            "type": "string"
+          },
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "container_ref",
+          "created"
+        ],
+        "title": "ContainerCreated",
+        "type": "object"
+      },
+      "ContainerLogs": {
+        "description": "`GET /internal/v1/containers/{ref}/logs?tail=1..2000` (each line \u2264 4000 chars).",
+        "properties": {
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "title": "ContainerLogs",
+        "type": "object"
+      },
+      "ContainerResources": {
+        "additionalProperties": false,
+        "description": "Ranges, checked by the runtime (`RESOURCE_LIMIT`).\n\ncpu 0.25-4, memory_mb 128-4096, pids 64-1024.",
+        "properties": {
+          "cpu": {
+            "title": "Cpu",
+            "type": "number"
+          },
+          "memory_mb": {
+            "title": "Memory Mb",
+            "type": "integer"
+          },
+          "pids": {
+            "default": 256,
+            "title": "Pids",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cpu",
+          "memory_mb"
+        ],
+        "title": "ContainerResources",
+        "type": "object"
+      },
+      "ContainerState": {
+        "enum": [
+          "created",
+          "running",
+          "exited",
+          "missing"
+        ],
+        "title": "ContainerState",
+        "type": "string"
+      },
+      "ContainerStatus": {
+        "description": "`GET /internal/v1/containers/{ref}`.\n\nUnknown refs return `state=missing` with 200, never 404.",
+        "properties": {
+          "container_ref": {
+            "title": "Container Ref",
+            "type": "string"
+          },
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Code"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "oom_killed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oom Killed"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ContainerState"
+          }
+        },
+        "required": [
+          "container_ref",
+          "state"
+        ],
+        "title": "ContainerStatus",
+        "type": "object"
+      },
+      "ContainerStop": {
+        "additionalProperties": false,
+        "description": "`POST /internal/v1/containers/{ref}/stop`: SIGTERM, then SIGKILL after `grace_s`.",
+        "properties": {
+          "grace_s": {
+            "default": 10,
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Grace S",
+            "type": "integer"
+          }
+        },
+        "title": "ContainerStop",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
   "info": {
     "title": "runtime",
     "version": "0.1.0"
@@ -27,6 +470,552 @@
         "summary": "Healthz",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/internal/v1/builds": {
+      "post": {
+        "description": "Queue an image build for an agent version (idempotent by `version_id`).",
+        "operationId": "create_build_internal_v1_builds_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Build",
+        "tags": [
+          "builds"
+        ]
+      }
+    },
+    "/internal/v1/builds/{build_id}": {
+      "get": {
+        "operationId": "get_build_internal_v1_builds__build_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "title": "Build Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Build",
+        "tags": [
+          "builds"
+        ]
+      }
+    },
+    "/internal/v1/builds/{build_id}/log": {
+      "get": {
+        "description": "Full build log as text/plain (\u2264 1 MB).",
+        "operationId": "get_build_log_internal_v1_builds__build_id__log_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "title": "Build Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Build Log",
+        "tags": [
+          "builds"
+        ]
+      }
+    },
+    "/internal/v1/capacity": {
+      "get": {
+        "operationId": "get_capacity_internal_v1_capacity_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capacity"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Capacity",
+        "tags": [
+          "capacity"
+        ]
+      }
+    },
+    "/internal/v1/containers": {
+      "post": {
+        "description": "Create and start a hardened agent container (idempotent by run_id + attempt).",
+        "operationId": "create_container_internal_v1_containers_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContainerCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerCreated"
+                }
+              }
+            },
+            "description": "Container already existed"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Container",
+        "tags": [
+          "containers"
+        ]
+      }
+    },
+    "/internal/v1/containers/{ref}": {
+      "delete": {
+        "description": "Force-remove the container (and its per-run network in P2); missing \u2192 204.",
+        "operationId": "delete_container_internal_v1_containers__ref__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "title": "Ref",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Container",
+        "tags": [
+          "containers"
+        ]
+      },
+      "get": {
+        "description": "Container state; unknown refs return `state=missing` with 200.",
+        "operationId": "get_container_internal_v1_containers__ref__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "title": "Ref",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Container",
+        "tags": [
+          "containers"
+        ]
+      }
+    },
+    "/internal/v1/containers/{ref}/logs": {
+      "get": {
+        "operationId": "get_container_logs_internal_v1_containers__ref__logs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "title": "Ref",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tail",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 2000,
+              "minimum": 1,
+              "title": "Tail",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerLogs"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Container Logs",
+        "tags": [
+          "containers"
+        ]
+      }
+    },
+    "/internal/v1/containers/{ref}/stop": {
+      "post": {
+        "description": "SIGTERM, then SIGKILL after `grace_s` (asynchronous).",
+        "operationId": "stop_container_internal_v1_containers__ref__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "title": "Ref",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContainerStop"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Stop Container Internal V1 Containers  Ref  Stop Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Container",
+        "tags": [
+          "containers"
         ]
       }
     },
