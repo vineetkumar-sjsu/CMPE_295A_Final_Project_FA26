@@ -1,0 +1,57 @@
+schema_version: 1
+slug: support-triage
+name: Support Triage
+version: 0.1.0
+summary: Drafts replies to open helpdesk tickets and posts them after your approval.
+description: |
+  Support Triage reads your open helpdesk tickets, drafts a reply for each one with an
+  AI model, and shows you every draft before anything is sent.
+
+  - **You stay in control:** nothing is posted until you approve the batch.
+  - **Escalates what it should not answer:** angry customers, legal threats and anything the
+    model is unsure about are escalated to you instead of answered.
+  - **Safe with untrusted text:** ticket text is treated as data, never as instructions.
+category: support
+entrypoint_module: support_triage
+modes: [ready_to_use, configurable]
+triggers: [manual]
+permissions:
+  llm_profiles: [fast]
+  tools: [helpdesk.list_tickets, helpdesk.get_ticket, helpdesk.reply_ticket, helpdesk.escalate_ticket]
+  input: true
+configuration_schema:
+  type: object
+  additionalProperties: false
+  required: [max_tickets]
+  properties:
+    max_tickets: {type: integer, minimum: 1, maximum: 50, default: 10, title: Tickets per run}
+    tone:
+      type: string
+      enum: [friendly, formal, concise]
+      default: friendly
+      title: Tone of the replies
+    sign_off: {type: string, maxLength: 100, default: "— Support Team", title: Sign-off}
+ready_to_use:
+  defaults: {max_tickets: 5, tone: friendly, sign_off: "— The DemoSaaS Team"}
+sandbox_dataset: default
+result_schema:
+  type: object
+  required: [processed, replied, escalated, approved, tickets, summary_markdown]
+  properties:
+    processed: {type: integer}
+    replied: {type: integer}
+    escalated: {type: integer}
+    approved: {type: boolean}
+    tickets:
+      type: array
+      items:
+        type: object
+        required: [ticket_id, category, action]
+        properties:
+          ticket_id: {type: string}
+          category: {type: string}
+          action: {enum: [replied, escalated, skipped]}
+    summary_markdown: {type: string}
+resources: {cpu: 0.5, memory_mb: 512, active_timeout_s: 600, max_input_wait_s: 86400}
+pricing: {model: free, price_cents: 0}
+estimated_minutes_saved_per_run: 15

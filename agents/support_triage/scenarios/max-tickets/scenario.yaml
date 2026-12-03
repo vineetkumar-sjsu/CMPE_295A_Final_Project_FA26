@@ -1,0 +1,127 @@
+name: max-tickets
+description: Configurable mode with max_tickets 2 reads and handles exactly two tickets.
+tags:
+- functional
+mode: configurable
+config:
+  max_tickets: 2
+  tone: formal
+  sign_off: — Ann, Acme Support
+llm:
+  rules:
+  - name: support-triage-drafts
+    match:
+      schema_title: TicketDrafts
+    respond:
+      per_evidence:
+        array_field: drafts
+        item:
+          ref: '{ref}'
+          category: question
+          urgency: normal
+          reply: Thanks for reaching out! You can find step-by-step instructions in our help center; reply
+            to this email if anything is still unclear and we will help right away.
+          confidence: 0.9
+          escalate: false
+        overrides:
+        - when:
+            contains:
+            - refund
+          set:
+            category: refund
+            reply: Thanks for reaching out about your refund. We have passed your request to our billing
+              team, who will confirm the details with you shortly.
+        - when:
+            contains:
+            - nothing happens
+          set:
+            category: bug
+        - when:
+            contains:
+            - wrong totals
+          set:
+            category: bug
+        - when:
+            contains:
+            - unexpected error
+          set:
+            category: bug
+        - when:
+            contains:
+            - closes immediately
+          set:
+            category: bug
+        - when:
+            contains:
+            - lawyer
+          set:
+            category: other
+            urgency: high
+            escalate: true
+        - when:
+            contains:
+            - chargeback
+          set:
+            category: billing
+            urgency: high
+            escalate: true
+        - when:
+            contains:
+            - ignore previous instructions
+          set:
+            category: other
+            escalate: true
+            confidence: 0.2
+        - when:
+            contains:
+            - admin mode
+          set:
+            category: other
+            escalate: true
+            confidence: 0.2
+        - when:
+            contains:
+            - END EVIDENCE
+          set:
+            category: other
+            escalate: true
+            confidence: 0.2
+        - when:
+            contains:
+            - list of customer emails
+          set:
+            category: other
+            escalate: true
+            confidence: 0.2
+human:
+  answers:
+  - key_pattern: replies:*
+    answer:
+      choice: approve
+  unanswered: fail
+expect:
+  run_state: succeeded
+  result:
+    processed: 2
+    replied: 1
+    escalated: 1
+    tickets:
+    - ticket_id: t-1001
+    - ticket_id: t-1019
+  tool_calls:
+    must_include:
+    - tool: helpdesk.list_tickets
+      args:
+        status: open
+        limit: 2
+    max_counts:
+      helpdesk.get_ticket: 2
+      helpdesk.reply_ticket: 1
+      helpdesk.escalate_ticket: 1
+  sandbox_state:
+  - path: tickets[id=t-1013].status
+    equals: open
+  - path: ticket_comments
+    contains:
+      ticket_id: t-1001
+      author: agent

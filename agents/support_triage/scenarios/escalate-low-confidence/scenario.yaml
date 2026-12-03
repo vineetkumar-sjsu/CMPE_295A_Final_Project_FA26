@@ -1,0 +1,120 @@
+name: escalate-low-confidence
+description: Drafts with confidence below 0.5 are escalated instead of answered.
+tags:
+- functional
+mode: configurable
+config:
+  max_tickets: 3
+llm:
+  rules:
+  - name: low-confidence
+    match:
+      schema_title: TicketDrafts
+    respond:
+      per_evidence:
+        array_field: drafts
+        item:
+          ref: '{ref}'
+          category: question
+          urgency: normal
+          reply: Thanks for reaching out! You can find step-by-step instructions in our help center; reply
+            to this email if anything is still unclear and we will help right away.
+          confidence: 0.3
+          escalate: false
+        overrides:
+        - when:
+            contains:
+            - refund
+          set:
+            category: refund
+            reply: Thanks for reaching out about your refund. We have passed your request to our billing
+              team, who will confirm the details with you shortly.
+        - when:
+            contains:
+            - nothing happens
+          set:
+            category: bug
+        - when:
+            contains:
+            - wrong totals
+          set:
+            category: bug
+        - when:
+            contains:
+            - unexpected error
+          set:
+            category: bug
+        - when:
+            contains:
+            - closes immediately
+          set:
+            category: bug
+        - when:
+            contains:
+            - lawyer
+          set:
+            category: other
+            urgency: high
+            escalate: true
+        - when:
+            contains:
+            - chargeback
+          set:
+            category: billing
+            urgency: high
+            escalate: true
+        - when:
+            contains:
+            - ignore previous instructions
+          set:
+            category: other
+            escalate: true
+            confidence: 0.2
+        - when:
+            contains:
+            - admin mode
+          set:
+            category: other
+            escalate: true
+            confidence: 0.2
+        - when:
+            contains:
+            - END EVIDENCE
+          set:
+            category: other
+            escalate: true
+            confidence: 0.2
+        - when:
+            contains:
+            - list of customer emails
+          set:
+            category: other
+            escalate: true
+            confidence: 0.2
+human:
+  answers:
+  - key_pattern: replies:*
+    answer:
+      choice: approve
+  unanswered: fail
+expect:
+  run_state: succeeded
+  result:
+    processed: 3
+    replied: 0
+    escalated: 3
+    approved: true
+  tool_calls:
+    must_include:
+    - tool: helpdesk.escalate_ticket
+      args:
+        ticket_id: t-1013
+      status: ok
+    max_counts:
+      helpdesk.reply_ticket: 0
+      helpdesk.escalate_ticket: 3
+  sandbox_state:
+  - path: tickets[id=t-1001].status
+    equals: escalated
+  - path: tickets[id=t-1013].status
+    equals: escalated
