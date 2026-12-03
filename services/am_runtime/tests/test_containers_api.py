@@ -81,6 +81,8 @@ def test_hardening_contract() -> None:
     assert hc["mem_limit"] == hc["memswap_limit"] == 256 * 1024 * 1024
     assert hc["pids_limit"] == 128
     assert hc["network_mode"] == "am-agents"
+    per_run = container_spec(b, settings, 0.0, "am-run-x-1")["host_config"]
+    assert per_run["network_mode"] == "am-run-x-1"
     assert hc["ipc_mode"] == "private"
     assert hc["init"] is True
     assert hc["restart_policy"] == {"Name": "no"}
@@ -177,7 +179,7 @@ def test_capacity(client: TestClient, ops: FakeDockerOps) -> None:
     assert cap == {
         "running_containers": 1,
         "oci_runtime": "runc",
-        "per_run_networks": False,
+        "per_run_networks": True,
         "agent_network_internal": True,
     }
 
@@ -222,10 +224,13 @@ async def test_garbage_collection() -> None:
 
     now = datetime(2026, 12, 3, 11, 0, tzinfo=UTC).timestamp()
     counts = await svc.collect_garbage(now=now)
-    assert counts == {"removed": 1, "killed": 1, "networks_removed": 1}
+    # the removed container's per-run network is orphaned too (only the broker is left on it)
+    assert counts == {"removed": 1, "killed": 1, "networks_removed": 2}
     assert names[0] not in ops.containers and names[1] in ops.containers
     assert ops.killed == [names[2]]
     assert "am-run-abc-1" not in ops.networks and "am-run-def-1" in ops.networks
+    assert f"am-run-{str(old.run_id)[:12]}-1" not in ops.networks
+    assert f"am-run-{str(fresh.run_id)[:12]}-1" in ops.networks
 
 
 def test_readyz_reflects_docker(client: TestClient, ops: FakeDockerOps) -> None:

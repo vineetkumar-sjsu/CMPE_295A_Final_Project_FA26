@@ -19,7 +19,7 @@ class Settings(BaseServiceSettings):
 
     # agent networking
     agent_network: str = "am-agents"
-    per_run_networks: bool = False  # P2
+    per_run_networks: bool = True  # P2 default (06 §1.3); false = shared AM_AGENT_NETWORK
     run_net_pool: str = "10.89.0.0/16"  # P2
     broker_container: str = "am-broker"
 
