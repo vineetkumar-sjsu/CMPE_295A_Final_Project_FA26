@@ -26,6 +26,9 @@ class ConformanceTarget(Protocol):
 
     `new_run` must leave the run in state `preparing` (ready for the handshake) with an
     installation whose sandbox workspace has the `default` dataset, and with the mock LLM.
+    P2 parameters: `mode`, the installation `policy`, the buyer's `connections` (connector names;
+    None = every connector connected) and knowledge `documents` ({filename, content}).
+    `answer`/`expire` resolve an input request as the buyer or the deadline would.
     """
 
     def new_run(
@@ -35,9 +38,15 @@ class ConformanceTarget(Protocol):
         agent_slug: str = "conformance-agent",
         input: Any = None,
         config: dict[str, Any] | None = None,
+        mode: str = "ready_to_use",
+        policy: dict[str, Any] | None = None,
+        connections: Sequence[str] | None = None,
+        documents: Sequence[dict[str, str]] = (),
     ) -> RunHandle: ...
 
     def answer(self, run: RunHandle, input_request_id: str, answer: dict[str, Any]) -> None: ...
+
+    def expire(self, run: RunHandle, input_request_id: str) -> None: ...
 
     def cancel(self, run: RunHandle) -> None: ...
 
@@ -57,13 +66,22 @@ class FakeBrokerTarget:
         agent_slug: str = "conformance-agent",
         input: Any = None,
         config: dict[str, Any] | None = None,
+        mode: str = "ready_to_use",
+        policy: dict[str, Any] | None = None,
+        connections: Sequence[str] | None = None,
+        documents: Sequence[dict[str, str]] = (),
     ) -> RunHandle:
         token = uuid.uuid4().hex
         setup = RunSetup(
             agent_slug=agent_slug,
+            agent_name="Conformance Agent",
             capabilities=capabilities,
             config=config or {},
             input=input,
+            mode=mode,
+            policy=policy,
+            connections=frozenset(connections) if connections is not None else None,
+            documents=list(documents),
             token=token,
             unanswered_expire_s=3600,
         )
@@ -81,6 +99,9 @@ class FakeBrokerTarget:
                 req["state"], req["answer"] = "answered", answer
                 return
         raise KeyError(input_request_id)
+
+    def expire(self, run: RunHandle, input_request_id: str) -> None:
+        self._brokers[run.run_id].expire_request(input_request_id)
 
     def cancel(self, run: RunHandle) -> None:
         self._brokers[run.run_id].cancel()

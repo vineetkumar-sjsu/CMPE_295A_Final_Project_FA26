@@ -43,6 +43,8 @@ PROFILES = ("fast", "smart", "local", "mock")
 _SECRET_ARG = re.compile(r"(?i)(token|secret|password|api_?key|card|email)")
 _EMAIL = re.compile(r"^([^@]?)[^@]*@(.+)$")
 DEFAULT_INTERNAL_TOKEN = "dev-internal-token-change-me-0123456789"  # noqa: S105 (dev default)
+#: connectors whose configurable-mode back end is the buyer's live account (05 §6.1)
+LIVE_BACKEND_CONNECTORS = frozenset({"stripe"})
 
 
 def canonical_json(value: Any) -> str:
@@ -119,6 +121,9 @@ class RunSetup:
     documents: Sequence[dict[str, str]] = ()
     token: str | None = None  # None: any non-empty bearer token is accepted
     heartbeat_interval_s: int = 10
+    #: connectors with a live back end the buyer has connected (configurable mode only).
+    #: None means every connector is connected (the default for `agentmkt test`).
+    connections: frozenset[str] | None = None
 
 
 @dataclass
@@ -729,6 +734,28 @@ class FakeBroker:
             )
         return {k: data.get(k) for k in ("content", "parsed", "model", "usage", "cost_micros")}
 
+    def _check_backend(self, tool: ToolDescriptor) -> None:
+        """05 §3.3 step 6: configurable installs need a connection for live-backed connectors."""
+        if (
+            self.setup.mode == "configurable"
+            and tool.connector in LIVE_BACKEND_CONNECTORS
+            and self.setup.connections is not None
+            and tool.connector not in self.setup.connections
+        ):
+            raise _ApiError(
+                409,
+                "NEEDS_CONNECTION",
+                f"connect your {tool.connector} account to use {tool.name}",
+                connector=tool.connector,
+            )
+
+    def expire_request(self, request_id: str) -> None:
+        """Expire an open input request now (used by the conformance suite)."""
+        with self._lock:
+            req = self._request_by_id(request_id)
+            if req["state"] == "open":
+                req["state"] = "expired"
+
     def _facts(self, tool: ToolDescriptor, args: dict[str, Any]) -> dict[str, Any]:
         if tool.name == "stripe.create_refund":
             return {"amount_cents": args.get("amount_cents")}
@@ -791,6 +818,7 @@ class FakeBroker:
                 raise _ApiError(422, "VALIDATION_ERROR", "invalid idempotency_key")
             if tool.side_effect and key is None:
                 raise _ApiError(422, "IDEMPOTENCY_KEY_REQUIRED", f"{name} needs an idempotency_key")
+            self._check_backend(tool)
 
             facts = self._facts(tool, args)
             amount = facts.get(tool.monetary_fact) if tool.monetary_fact else None
