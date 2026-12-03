@@ -1,0 +1,16 @@
+FROM {{AM_AGENT_BASE_IMAGE}}
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+ENV HOME=/tmp
+RUN groupadd -g 65532 agent && useradd -u 65532 -g 65532 -M -d /tmp -s /usr/sbin/nologin agent
+COPY wheels/ /opt/wheels/
+COPY app/ /opt/app/
+# 1) platform-pinned hatchling builds the agent wheel (no build isolation, no developer hooks: see step 1)
+RUN pip install --no-index --find-links /opt/wheels "hatchling==1.33.0" \
+ && pip wheel --no-deps --no-build-isolation -w /opt/agent-wheel /opt/app
+# 2) dependencies are installed from wheels only, so no sdist/setup.py code ever runs
+RUN pip install --only-binary=:all: /opt/wheels/agentmkt_sdk-*.whl /opt/agent-wheel/*.whl \
+ && rm -rf /opt/wheels /opt/agent-wheel
+LABEL io.agentmkt.slug="{{slug}}" io.agentmkt.version="{{version}}"
+USER 65532:65532
+WORKDIR /tmp
+ENTRYPOINT ["python", "-m", "{{entrypoint_module}}"]

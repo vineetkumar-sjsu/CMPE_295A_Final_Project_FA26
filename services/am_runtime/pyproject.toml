@@ -6,6 +6,8 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "am-common",
     "am-contracts",
+    "am-manifest",
+    "httpx>=0.29,<0.30",
     "docker>=7.2,<8",
     "kubernetes>=37,<38",
 ]
