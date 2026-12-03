@@ -1,0 +1,542 @@
+# Tool catalog (owner: SP). docs/plan/05 §6.
+#
+# Loaded by am_contracts.tools.load_tool_catalog. Every tool here is MCP-compatible
+# (name, description, input_schema) plus the platform fields the broker and control-api need
+# (risk, side_effect, phase, facts, approval metadata). YAML anchors below are just a way to
+# share object shapes across tools; they are plain JSON Schema once loaded.
+
+version: 1
+
+connectors:
+  helpdesk: {title: "Helpdesk (sandbox)", live_backend: false}
+  stripe:   {title: "Stripe (test mode)", live_backend: true}
+  market:   {title: "Market data (sandbox)", live_backend: false}
+  tax:      {title: "Tax tables (platform)", live_backend: false, local: true}
+
+x-defs:
+  ticket: &ticket
+    type: object
+    additionalProperties: false
+    required: [id, subject, body, requester_email, requester_name, status, priority, tags, created_at, updated_at]
+    properties:
+      id: {type: string}
+      subject: {type: string}
+      body: {type: string}
+      requester_email: {type: string}
+      requester_name: {type: string}
+      customer_id: {type: [string, "null"]}
+      status: {type: string, enum: [open, pending, solved, escalated]}
+      priority: {type: string, enum: [low, normal, high, urgent]}
+      tags: {type: array, items: {type: string}}
+      created_at: {type: string, format: date-time}
+      updated_at: {type: string, format: date-time}
+
+  comment: &comment
+    type: object
+    additionalProperties: false
+    required: [id, author, body, created_at]
+    properties:
+      id: {type: string}
+      author: {type: string, enum: [customer, agent]}
+      body: {type: string}
+      created_at: {type: string, format: date-time}
+
+  customer: &customer
+    type: object
+    additionalProperties: false
+    required: [id, email, name, created_at]
+    properties:
+      id: {type: string}
+      email: {type: string}
+      name: {type: string}
+      address:
+        type: [object, "null"]
+        additionalProperties: false
+        required: [country]
+        properties:
+          country: {type: string}
+          state: {type: [string, "null"]}
+          postal_code: {type: [string, "null"]}
+      created_at: {type: string, format: date-time}
+
+  charge: &charge
+    type: object
+    additionalProperties: false
+    required: [id, customer_id, amount_cents, currency, description, status, refunded_cents, created_at]
+    properties:
+      id: {type: string}
+      customer_id: {type: string}
+      amount_cents: {type: integer}
+      currency: {type: string, enum: [usd]}
+      description: {type: string}
+      status: {type: string, enum: [succeeded]}
+      refunded_cents: {type: integer}
+      created_at: {type: string, format: date-time}
+
+  product: &product
+    type: object
+    additionalProperties: false
+    required: [id, name, market_key, active, default_price]
+    properties:
+      id: {type: string}
+      name: {type: string}
+      market_key: {type: string}
+      active: {type: boolean}
+      default_price:
+        type: object
+        additionalProperties: false
+        required: [id, unit_amount_cents, recurring_interval]
+        properties:
+          id: {type: string}
+          unit_amount_cents: {type: integer}
+          recurring_interval: {type: [string, "null"], enum: [month, year, null]}
+
+tools:
+  # --- helpdesk (P1) ---
+  - name: helpdesk.list_tickets
+    title: "Read your support tickets"
+    description: "List tickets in your helpdesk with their subject, text and status."
+    risk: low
+    side_effect: false
+    phase: 1
+    input_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        status: {type: string, enum: [open, pending, solved, escalated, all], default: open}
+        limit: {type: integer, minimum: 1, maximum: 100, default: 20}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [tickets]
+      properties:
+        tickets: {type: array, items: *ticket}
+
+  - name: helpdesk.get_ticket
+    title: "Read one ticket"
+    description: "Fetch one ticket and its comment thread."
+    risk: low
+    side_effect: false
+    phase: 1
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [ticket_id]
+      properties:
+        ticket_id: {type: string}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [ticket, comments]
+      properties:
+        ticket: *ticket
+        comments: {type: array, items: *comment}
+
+  - name: helpdesk.reply_ticket
+    title: "Reply to a customer"
+    description: "Post a reply to a ticket and set its status."
+    risk: medium
+    side_effect: true
+    phase: 1
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [ticket_id, body, new_status]
+      properties:
+        ticket_id: {type: string}
+        body: {type: string, minLength: 1, maxLength: 5000}
+        new_status: {type: string, enum: [pending, solved]}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [comment_id, status]
+      properties:
+        comment_id: {type: string}
+        status: {type: string, enum: [pending, solved]}
+    facts: []
+    approval_title: "Reply to ticket {args.ticket_id}"
+    consequence: "The customer will receive this reply by email."
+
+  - name: helpdesk.escalate_ticket
+    title: "Escalate a ticket"
+    description: "Mark a ticket as escalated with a note for a human."
+    risk: low
+    side_effect: true
+    phase: 1
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [ticket_id, note]
+      properties:
+        ticket_id: {type: string}
+        note: {type: string, minLength: 1, maxLength: 2000}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: {type: string, enum: [escalated]}
+    facts: []
+    approval_title: "Escalate ticket {args.ticket_id}"
+
+  # --- stripe, phase 2 ---
+  - name: stripe.find_customer
+    title: "Find a customer by email"
+    description: "Look up a customer by their exact email address."
+    risk: low
+    side_effect: false
+    phase: 2
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: {type: string}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [customer]
+      properties:
+        customer: {oneOf: [*customer, {type: "null"}]}
+
+  - name: stripe.get_customer
+    title: "Read a customer"
+    description: "Fetch one customer by id."
+    risk: low
+    side_effect: false
+    phase: 2
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [customer_id]
+      properties:
+        customer_id: {type: string}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [customer]
+      properties:
+        customer: *customer
+
+  - name: stripe.list_charges
+    title: "Read a customer's charges"
+    description: "List a customer's charges, newest first."
+    risk: low
+    side_effect: false
+    phase: 2
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [customer_id]
+      properties:
+        customer_id: {type: string}
+        limit: {type: integer, minimum: 1, maximum: 50, default: 10}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [charges]
+      properties:
+        charges: {type: array, items: *charge}
+
+  - name: stripe.create_refund
+    title: "Refund a charge"
+    description: "Refund some or all of a charge."
+    risk: high
+    side_effect: true
+    phase: 2
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [charge_id, amount_cents, reason]
+      properties:
+        charge_id: {type: string}
+        amount_cents: {type: integer, minimum: 1}
+        reason: {type: string, enum: [requested_by_customer, duplicate, fraudulent]}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [refund_id, status, amount_cents]
+      properties:
+        refund_id: {type: string}
+        status: {type: string, enum: [succeeded]}
+        amount_cents: {type: integer}
+    monetary_fact: amount_cents
+    facts: [amount_cents]
+    approval_title: "Refund {facts.amount_cents_usd} on charge {args.charge_id}"
+    consequence: "Money will be returned to the customer's card. This cannot be undone."
+
+  - name: stripe.list_products
+    title: "Read your products"
+    description: "List active products and their default price."
+    risk: low
+    side_effect: false
+    phase: 2
+    input_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        limit: {type: integer, minimum: 1, maximum: 50, default: 20}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [products]
+      properties:
+        products: {type: array, items: *product}
+
+  # --- stripe, phase 3 ---
+  - name: stripe.sales_summary
+    title: "Read sales for a product"
+    description: "Units sold and revenue for a product over a window of days."
+    risk: low
+    side_effect: false
+    phase: 3
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [product_id]
+      properties:
+        product_id: {type: string}
+        days: {type: integer, minimum: 1, maximum: 90, default: 30}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [product_id, days, units_sold, revenue_cents, daily]
+      properties:
+        product_id: {type: string}
+        days: {type: integer}
+        units_sold: {type: integer}
+        revenue_cents: {type: integer}
+        daily:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [date, units, revenue_cents]
+            properties:
+              date: {type: string, format: date}
+              units: {type: integer}
+              revenue_cents: {type: integer}
+
+  - name: stripe.update_product_price
+    title: "Change a product's price"
+    description: "Create a new price for a product and make it the default; the old price is deactivated."
+    risk: high
+    side_effect: true
+    phase: 3
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [product_id, new_unit_amount_cents]
+      properties:
+        product_id: {type: string}
+        new_unit_amount_cents: {type: integer, minimum: 50}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [product_id, old_price_id, new_price_id, old_unit_amount_cents, new_unit_amount_cents]
+      properties:
+        product_id: {type: string}
+        old_price_id: {type: string}
+        new_price_id: {type: string}
+        old_unit_amount_cents: {type: integer}
+        new_unit_amount_cents: {type: integer}
+    monetary_fact: null
+    facts: [old_unit_amount_cents, new_unit_amount_cents, change_pct, abs_change_pct]
+    approval_title: "Change price of {args.product_id} to {facts.new_unit_amount_cents_usd} ({facts.change_pct}%)"
+    consequence: "New customers will be charged the new price."
+
+  - name: stripe.list_pending_invoice_items
+    title: "Read pending invoice items"
+    description: "List invoice items not yet attached to an invoice."
+    risk: low
+    side_effect: false
+    phase: 3
+    input_schema:
+      type: object
+      additionalProperties: false
+      properties:
+        customer_id: {type: [string, "null"]}
+        limit: {type: integer, minimum: 1, maximum: 100, default: 100}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, customer_id, description, amount_cents, created_at]
+            properties:
+              id: {type: string}
+              customer_id: {type: string}
+              description: {type: string}
+              amount_cents: {type: integer}
+              created_at: {type: string, format: date-time}
+
+  - name: stripe.create_draft_invoice
+    title: "Create a draft invoice"
+    description: "Create a draft invoice from a customer's pending items."
+    risk: medium
+    side_effect: true
+    phase: 3
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [customer_id, tax_rate_bps]
+      properties:
+        customer_id: {type: string}
+        tax_rate_bps: {type: integer, minimum: 0, maximum: 3000}
+        memo: {type: [string, "null"], maxLength: 500}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [invoice_id, status, subtotal_cents, tax_cents, total_cents, item_ids]
+      properties:
+        invoice_id: {type: string}
+        status: {type: string, enum: [draft]}
+        subtotal_cents: {type: integer}
+        tax_cents: {type: integer}
+        total_cents: {type: integer}
+        item_ids: {type: array, items: {type: string}}
+    monetary_fact: null
+    facts: [total_cents]
+    approval_title: "Create draft invoice for {args.customer_id}"
+
+  - name: stripe.finalize_invoice
+    title: "Finalize and send an invoice"
+    description: "Finalize a draft invoice and send it to the customer."
+    risk: high
+    side_effect: true
+    phase: 3
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [invoice_id]
+      properties:
+        invoice_id: {type: string}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [invoice_id, status, total_cents]
+      properties:
+        invoice_id: {type: string}
+        status: {type: string, enum: [open]}
+        total_cents: {type: integer}
+        hosted_invoice_url: {type: [string, "null"]}
+    monetary_fact: null
+    facts: [total_cents]
+    always_requires_approval: true
+    approval_title: "Finalize and send invoice {args.invoice_id} ({facts.total_cents_usd})"
+    consequence: "The invoice will be sent to the customer and become payable."
+
+  # --- market, phase 3 ---
+  - name: market.competitor_prices
+    title: "Read competitor prices"
+    description: "Recent observed prices from competitors for a market."
+    risk: low
+    side_effect: false
+    phase: 3
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [market_key]
+      properties:
+        market_key: {type: string}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [market_key, observations]
+      properties:
+        market_key: {type: string}
+        observations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [competitor, unit_amount_cents, observed_at]
+            properties:
+              competitor: {type: string}
+              unit_amount_cents: {type: integer}
+              observed_at: {type: string, format: date-time}
+
+  - name: market.review_sentiment
+    title: "Read review sentiment"
+    description: "Aggregate review sentiment for a market over a window of days."
+    risk: low
+    side_effect: false
+    phase: 3
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [market_key]
+      properties:
+        market_key: {type: string}
+        days: {type: integer, minimum: 1, maximum: 90, default: 30}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [market_key, score, sample_size, highlights]
+      properties:
+        market_key: {type: string}
+        score: {type: number, minimum: -1, maximum: 1}
+        sample_size: {type: integer}
+        highlights: {type: array, items: {type: string}, maxItems: 5}
+
+  # --- tax, phase 3 (local backend; demo_saas_core.tax) ---
+  - name: tax.lookup_rate
+    title: "Look up a tax rate"
+    description: "Look up the informational sales/VAT rate for a jurisdiction."
+    risk: low
+    side_effect: false
+    phase: 3
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [country]
+      properties:
+        country: {type: string, pattern: "^[A-Z]{2}$"}
+        region: {type: [string, "null"]}
+        postal_code: {type: [string, "null"]}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [rate_bps, jurisdiction, source, disclaimer]
+      properties:
+        rate_bps: {type: integer}
+        jurisdiction: {type: string}
+        source: {type: string}
+        disclaimer: {type: string}
+
+  - name: tax.filing_calendar
+    title: "Read the filing calendar"
+    description: "Upcoming informational filing deadlines for a jurisdiction."
+    risk: low
+    side_effect: false
+    phase: 3
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: [country, as_of]
+      properties:
+        country: {type: string, pattern: "^[A-Z]{2}$"}
+        region: {type: [string, "null"]}
+        as_of: {type: string, format: date}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: [deadlines, disclaimer]
+      properties:
+        deadlines:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [jurisdiction, period, due_date, form]
+            properties:
+              jurisdiction: {type: string}
+              period: {type: string}
+              due_date: {type: string, format: date}
+              form: {type: string}
+        disclaimer: {type: string}

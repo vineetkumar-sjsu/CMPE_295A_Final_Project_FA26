@@ -30,3 +30,20 @@ Spec: see `docs/plan/` (start with README.md).
   `trials` for owners, as agreed; the certification worker consumes `agentmkt_testkit`'s
   `evaluate_scenario` (`Evaluation.passed`, `forbidden_effect`, `failures`).
 
+## SP modules (P1-SP-00)
+
+- **P1-SP-00** added `sdk_api.py`, `broker_internal.py`, `tools.py` (incl. `load_tool_catalog`)
+  and `demo_saas.py` (SP's file-level ownership per 02 §3).
+- `sdk_api.py` includes the full P1–P3 `/sdk/v1` surface (knowledge search and agent delegation
+  are modelled now even though they execute from P2/P3), since 02 §3 asks for "every `/sdk/v1`
+  model" and the plan does not say to defer them.
+- `HumanRequestCreate.schema_` uses a pydantic alias (`schema`) because `schema` collides with
+  `BaseModel.schema()`/reserved namespace conventions; `populate_by_name=True` lets code
+  construct it either way, and `model_dump(by_alias=True)` produces the wire shape `schema`.
+- `ToolDescriptor`/`ToolCatalog` validate eagerly on load: every `input_schema`/`output_schema`
+  must be a valid JSON Schema (Draft 2020-12), no tool may declare an `idempotency_key`
+  property (reserved for the SDK/MCP layer, 05 §10.3), and a `monetary_fact` must appear in
+  `facts`. This fails fast in CI rather than at run time in the broker.
+- `jsonschema` ships no inline type stubs and `types-jsonschema` is not in the root dev group
+  (owned by VK); the single import in `tools.py` is `# type: ignore[import-untyped]` rather than
+  touching root `pyproject.toml`.
