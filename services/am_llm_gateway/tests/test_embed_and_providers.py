@@ -54,13 +54,21 @@ def test_embed_validation(client_factory: Callable[..., TestClient], auth: dict[
         assert r.status_code == 422 and r.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
-def test_fastembed_backend_not_available_in_p1(
+def test_fastembed_without_the_extra_is_model_unavailable(
     client_factory: Callable[..., TestClient], auth: dict[str, str]
 ) -> None:
+    import importlib.util
+
+    from am_llm_gateway import embeddings
+
+    if importlib.util.find_spec("fastembed") is not None:
+        pytest.skip("fastembed is installed")
+    embeddings.reset_fastembed()
     r = client_factory(embed_backend="fastembed").post(
         "/internal/v1/embed", json={"texts": ["a"]}, headers=auth
     )
     assert r.status_code == 503 and r.json()["error"]["code"] == "MODEL_UNAVAILABLE"
+    assert "extra 'fastembed'" in r.json()["error"]["message"]
 
 
 # --- Anthropic adapter -------------------------------------------------------------
