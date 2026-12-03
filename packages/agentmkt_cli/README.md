@@ -15,6 +15,7 @@ agentmkt login --email dev@demo.local
 agentmkt publish my-agent                    # validate → package → upload → wait for the build
 agentmkt status my-agent
 agentmkt logout
+agentmkt scenarios lint my-agent --extra evaluation/scenarios/my-agent   # P2-NG-05
 ```
 
 Global options: `--api-url URL`, `--json`. Exit codes: 0 success, 1 failure, 2 usage error.
@@ -25,6 +26,24 @@ Global options: `--api-url URL`, `--json`. Exit codes: 0 success, 1 failure, 2 u
 | `bundle.py` | `collect_files(path)`, `build_bundle(path) -> bytes` (deterministic), `sha256` |
 | `config.py` | credentials file, API URL resolution, tool-catalog lookup |
 | `templates.py` | the `basic` and `helpdesk` project templates |
+| `scenario_lint.py` | `lint_project(path, extra_dirs) -> [Problem]` for `agentmkt scenarios lint` |
+
+### `agentmkt scenarios lint`
+
+Checks every `scenarios/<name>/scenario.yaml` (and each `--extra` directory of
+`<name>/scenario.yaml`). One line per problem, `path: code: message`, then a summary; `--json`
+prints `[{path, code, message, severity}]`. Exit 1 if there is any error; warnings alone exit 0.
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `MANIFEST_INVALID` | error | `agent.yaml` missing or not a YAML mapping |
+| `SCENARIO_INVALID` | error | not YAML / fails the scenario schema, or no scenarios at all |
+| `NAME_MISMATCH` | error | `name` differs from the directory name |
+| `TOOL_NOT_PERMITTED` | error | a tool in `expect.tool_calls`, `human.answers[].tool` or `policy` is not in `permissions.tools` |
+| `SIDE_EFFECT_TOOL_UNTESTED` | error | certification check `side_effect_tools_have_scenarios` (04 §4.4) |
+| `WARN_NO_INJECTION` | warning | no `injection` scenario (certification `has_scenarios` needs 1) |
+| `WARN_FEW_FUNCTIONAL` | warning | fewer than 3 scenarios without the `injection` tag |
+| `WARN_DUPLICATE_NAME` | warning | the same scenario name in two directories |
 
 ## Implementation decisions
 
@@ -62,3 +81,8 @@ Global options: `--api-url URL`, `--json`. Exit codes: 0 success, 1 failure, 2 u
 - `main.sleep` is a test seam for the polling delay.
 - `login` reads the password from `AGENTMKT_PASSWORD` when set (non-interactive use in CI and
   the e2e tests); otherwise it prompts without echo.
+- `scenarios lint` reads `permissions.tools` from the raw `agent.yaml` (no full manifest
+  validation; `agentmkt validate` does that), so it still lints when the manifest has unrelated
+  errors. Side-effect flags come from `agentmkt_testkit.catalog.load_catalog()` (the real catalog
+  when present, else the 05 §6.2 table). Functional = any scenario without the `injection` tag
+  (04 §4.4).
