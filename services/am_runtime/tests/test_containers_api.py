@@ -92,6 +92,9 @@ def test_hardening_contract() -> None:
         "Config": {"max-size": "10m", "max-file": "2"},
     }
     assert "binds" not in hc and "mounts" not in hc
+    assert hc["extra_hosts"] is None  # no broker address known: Docker DNS only
+    pinned = container_spec(b, settings, 0.0, "am-run-x-1", "10.89.0.2")["host_config"]
+    assert pinned["extra_hosts"] == {"broker": "10.89.0.2"}  # resolves under gVisor too
     assert spec["labels"]["io.agentmkt.kind"] == "run"
     assert spec["labels"]["io.agentmkt.run-id"] == str(b.run_id)
     assert spec["labels"]["io.agentmkt.attempt"] == "1"
