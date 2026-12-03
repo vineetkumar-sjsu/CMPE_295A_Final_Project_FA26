@@ -22,8 +22,10 @@ them raises `ToolError("INVALID_ARGS")`.
   fixed `clock` and `workspace_id` to get a byte-identical state. Ids of entities created by tool
   calls (refunds) use `secrets` and are not deterministic.
 - **Comment ids.** `c-<ticket number>-<n>`, numbered per ticket.
-- **Ticket ages.** Solved and pending tickets are 8 to 60 days old; open tickets arrived in the last
-  7 days. Ticket ids increase with `created_at`.
+- **Ticket ids.** Same layout as the test kit's stand-in: open `t-1001..t-1025` (refunds
+  1001-1008, FAQ 1009-1014, bugs 1015-1018, angry 1019-1021, injections 1022-1025), solved
+  `t-1026..t-1035`, pending `t-1036..t-1040`. Open tickets arrived in the last 7 days, the others
+  8 to 60 days ago; within each group a lower id is older.
 - **Failed calls** (any `ToolError`) change nothing and are not written to `event_log`. Read-only
   tools never store idempotency results.
 - **Patches** are validated as a whole against `WorkspaceState`; an invalid patch changes nothing.
