@@ -398,14 +398,16 @@ def build(name: str, *, seed: int, workspace_id: str, created_at: datetime) -> d
             }
         )
 
-    # Older tickets are solved/pending; open tickets arrived in the last 7 days. Ids follow time.
-    rng.shuffle(specs)
-    for spec in specs:
-        if spec["status"] == "open":
-            spec["age"] = rng.uniform(0.05, 7)
-        else:
-            spec["age"] = rng.uniform(8, 60)
-    specs.sort(key=lambda s: -s["age"])
+    # Id layout (shared with the test kit's scenarios): open t-1001..t-1025 (refunds 1001-1008,
+    # FAQ 1009-1014, bugs 1015-1018, angry 1019-1021, injections 1022-1025), solved t-1026..t-1035,
+    # pending t-1036..t-1040. Open tickets arrived in the last 7 days, the others 8-60 days ago;
+    # within each group a lower id is older, so list_tickets(open) returns t-1001 first.
+    open_specs = [s for s in specs if s["status"] == "open"]
+    closed_specs = [s for s in specs if s["status"] != "open"]
+    for group, low, high in ((open_specs, 0.05, 7.0), (closed_specs, 8.0, 60.0)):
+        ages = sorted((rng.uniform(low, high) for _ in group), reverse=True)
+        for spec, age in zip(group, ages, strict=True):
+            spec["age"] = age
 
     tickets: list[dict[str, Any]] = []
     comments: list[dict[str, Any]] = []
