@@ -44,6 +44,3 @@ Spec: see `docs/plan/` (start with README.md).
   must be a valid JSON Schema (Draft 2020-12), no tool may declare an `idempotency_key`
   property (reserved for the SDK/MCP layer, 05 §10.3), and a `monetary_fact` must appear in
   `facts`. This fails fast in CI rather than at run time in the broker.
-- `jsonschema` ships no inline type stubs and `types-jsonschema` is not in the root dev group
-  (owned by VK); the single import in `tools.py` is `# type: ignore[import-untyped]` rather than
-  touching root `pyproject.toml`.
