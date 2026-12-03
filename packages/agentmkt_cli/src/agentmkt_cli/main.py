@@ -4,6 +4,7 @@ Exit codes: 0 success, 1 failure, 2 usage error (click's default for bad usage).
 """
 
 import json
+import os
 import re
 import socket
 import sys
@@ -252,7 +253,7 @@ def login(obj: Ctx, login_api_url: str | None, email: str | None) -> None:
     """Create an API token for this machine and save it."""
     api_url = (login_api_url or obj.api_url).rstrip("/")
     email = email or click.prompt("Email")
-    password = click.prompt("Password", hide_input=True)
+    password = os.environ.get("AGENTMKT_PASSWORD") or click.prompt("Password", hide_input=True)
     body = {"email": email, "password": password, "token_name": f"cli-{socket.gethostname()}"[:60]}
     try:
         resp = httpx.post(f"{api_url}/api/v1/auth/cli-token", json=body, timeout=HTTP_TIMEOUT_S)
