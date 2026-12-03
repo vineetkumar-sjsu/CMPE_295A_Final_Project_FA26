@@ -4,13 +4,14 @@ Publishes support-refund, waits for certification, then installs, runs and check
 """
 
 import pytest
-from helpers import Session, cli, require_agent, unique_email
+from helpers import Session, cli, require_agent, require_broker, unique_email
 
 pytestmark = pytest.mark.e2e
 
 
 def test_phase2_demo() -> None:
     project = require_agent("support_refund")
+    require_broker()
     login = cli("login", "--email", "dev@demo.local", env={"AGENTMKT_PASSWORD": "demo-password-1"})
     if login.returncode != 0:
         pytest.skip(f"agentmkt CLI not usable yet: {login.stderr[-300:]}")

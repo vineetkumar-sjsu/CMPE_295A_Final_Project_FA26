@@ -1,7 +1,7 @@
 """CP2 (docs/plan/10 §2): echo end to end through the real stack and the CLI."""
 
 import pytest
-from helpers import Session, cli, require_agent, unique_email
+from helpers import Session, cli, require_agent, require_broker, unique_email
 
 pytestmark = pytest.mark.e2e
 
@@ -9,6 +9,7 @@ pytestmark = pytest.mark.e2e
 @pytest.fixture(scope="module")
 def echo_install() -> tuple[Session, dict]:  # type: ignore[type-arg]
     project = require_agent("echo")
+    require_broker()
     import os
 
     admin_email = os.environ.get("AM_BOOTSTRAP_ADMIN_EMAIL", "admin@demo.local")
