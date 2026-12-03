@@ -17,9 +17,8 @@ from agentmkt.errors import (
     StructuredOutputInvalid,
     ToolError,
 )
+from agentmkt.testing import FakeBroker, VirtualClock, error
 from agentmkt.transport import BrokerClient
-
-from .fakes import FakeBroker, VirtualClock, error
 
 
 def client(fb: FakeBroker, vc: VirtualClock) -> BrokerClient:
