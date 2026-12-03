@@ -6,20 +6,20 @@ they exist and fall back to the stand-in in this package until then.
 
 import importlib
 from types import ModuleType
+from typing import Any
 
 from agentmkt_testkit.sandbox import datasets, tax
 from agentmkt_testkit.sandbox.workspace import ToolError, Workspace
 
 
-def load_workspace_class() -> type:
+def load_workspace_class() -> Any:
     """`demo_saas_core.Workspace` if available, else the local stand-in."""
     try:
         core = importlib.import_module("demo_saas_core")
     except ImportError:
         core = None
     if core is not None and hasattr(core, "Workspace"):
-        cls: type = core.Workspace
-        return cls
+        return core.Workspace
     return Workspace  # WORKAROUND(pre-P1-SP-02): demo_saas_core has no Workspace yet
 
 
