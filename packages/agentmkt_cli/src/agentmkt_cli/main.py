@@ -10,7 +10,7 @@ import sys
 import time
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any, Literal, NoReturn
 
 import click
 import httpx
@@ -173,16 +173,20 @@ def test(
 ) -> None:
     """Run the project's scenarios against a local fake platform."""
     try:
-        from agentmkt_testkit.runner import run_project
+        from agentmkt_testkit.runner import ProjectError, run_project
     except ImportError as exc:
         fail(f"the test kit is not available: {exc}")
-    outcomes = run_project(
-        path,
-        scenario=scenario,
-        llm=llm,
-        gateway_url=llm_gateway_url if llm == "live" else None,
-        timeout_s=timeout_s,
-    )
+    mode: Literal["mock", "live"] = "live" if llm == "live" else "mock"
+    try:
+        outcomes = run_project(
+            path,
+            scenario=scenario,
+            llm=mode,
+            gateway_url=llm_gateway_url if mode == "live" else None,
+            timeout_s=timeout_s,
+        )
+    except ProjectError as exc:
+        fail(str(exc))
     data = [_outcome_dict(o) for o in outcomes]
     if obj.json:
         click.echo(json.dumps(data, indent=2, default=str))
