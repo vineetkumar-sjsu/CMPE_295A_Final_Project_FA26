@@ -55,7 +55,9 @@ def parse_and_validate(
     if lib is not None:
         try:
             raw = lib.parse_manifest(text)
-            manifest = lib.validate_manifest(raw, catalog.raw, bundle_files=bundle_files)
+            manifest = lib.validate_manifest(
+                raw, catalog.raw, bundle_files=bundle_files, platform_phase=platform_phase
+            )
             if file_contents is not None and hasattr(lib, "validate_bundle_files"):
                 lib.validate_bundle_files(file_contents)
         except lib.ManifestError as exc:

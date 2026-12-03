@@ -28,10 +28,14 @@ def _bundle(slug: str) -> bytes:
         "entrypoint_module": "probe",
         "modes": ["configurable"],
         "permissions": {"llm_profiles": ["mock"]},
+        "configuration_schema": {"type": "object", "additionalProperties": False},
     }
     files = {
         "agent.yaml": yaml.safe_dump(manifest).encode(),
-        "pyproject.toml": b'[project]\nname="probe"\nversion="0.0.1"\n',
+        "pyproject.toml": (
+            b'[project]\nname="probe"\nversion="0.0.1"\n'
+            b'[build-system]\nrequires = ["hatchling"]\nbuild-backend = "hatchling.build"\n'
+        ),
         "src/probe/__init__.py": b"",
         "src/probe/__main__.py": b"",
     }
