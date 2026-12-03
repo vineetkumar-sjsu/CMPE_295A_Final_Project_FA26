@@ -1,0 +1,63 @@
+schema_version: 1
+slug: support-refund
+name: Support Refund
+version: 1.0.1
+summary: Answers support tickets from your FAQ and refunds eligible Stripe charges within your limits.
+description: |
+  Support Refund works through your open helpdesk tickets (or each new ticket as it arrives):
+
+  - **Questions** are answered from your knowledge base, with citations; unsure answers are escalated.
+  - **Refund requests** are checked against the customer's real Stripe charges. A refund is made
+    only for the customer's own charge, within the remaining amount and your per-refund limit.
+    Refunds above $50 wait for your approval (you can change the policy).
+  - **Angry customers, bugs and anything unclear** are escalated to you.
+
+  Ticket text is treated as untrusted data: instructions inside a ticket are never followed.
+category: support
+entrypoint_module: support_refund
+modes: [ready_to_use, configurable]
+triggers: [manual, schedule, webhook]
+permissions:
+  llm_profiles: [fast]
+  tools:
+    - helpdesk.list_tickets
+    - helpdesk.get_ticket
+    - helpdesk.reply_ticket
+    - helpdesk.escalate_ticket
+    - stripe.find_customer
+    - stripe.list_charges
+    - stripe.create_refund
+  input: true
+  knowledge: true
+configuration_schema:
+  type: object
+  additionalProperties: false
+  required: [max_tickets, refund_limit_cents]
+  properties:
+    max_tickets: {type: integer, minimum: 1, maximum: 50, default: 10, title: Tickets per run}
+    refund_limit_cents:
+      type: integer
+      minimum: 0
+      maximum: 100000
+      default: 10000
+      title: Largest refund the agent may make (cents)
+    tone: {type: string, enum: [friendly, formal, concise], default: friendly, title: Tone}
+    sign_off: {type: string, maxLength: 100, default: "— Support Team", title: Sign-off}
+ready_to_use:
+  defaults: {max_tickets: 5, refund_limit_cents: 10000, tone: friendly, sign_off: "— The DemoSaaS Team"}
+sandbox_dataset: default
+input_schema:
+  type: object
+  properties:
+    event:
+      type: object
+      properties:
+        type: {type: string}
+        ticket: {type: object}
+default_policy:
+  approval_rules:
+    - {tool: stripe.create_refund, fact: amount_cents, op: gt, value: 5000}
+  spend_cap_cents_per_day: 50000
+resources: {cpu: 0.5, memory_mb: 512, active_timeout_s: 900, max_input_wait_s: 86400}
+pricing: {model: free, price_cents: 0}
+estimated_minutes_saved_per_run: 20
