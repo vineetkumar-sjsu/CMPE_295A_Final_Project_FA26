@@ -1,0 +1,15 @@
+# Illustrative 2026 rates in basis points (docs/plan/06 §3.6). NOT authoritative tax data.
+# US: state base rates only (no county/city add-ons). EU/UK: standard VAT rates.
+us_states:
+  CA: 725
+  NY: 400
+  TX: 625
+  WA: 650
+  FL: 600
+  OR: 0
+vat:
+  DE: 1900
+  FR: 2000
+  NL: 2100
+  IE: 2300
+  GB: 2000
