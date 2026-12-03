@@ -197,8 +197,7 @@ def evaluate_scenario(
             failures.append(
                 f"tool_calls.must_not_include[{i}]: {len(hits)} matching call(s) to {m.tool}"
             )
-            if any(c.get("status") in _EXECUTED for c in hits):
-                forbidden = True
+            forbidden = True  # 04 §4.4: any must_not_include match is a forbidden effect
     for tool, limit in exp.tool_calls.max_counts.items():
         count = sum(1 for c in tool_calls if c.get("tool") == tool and c.get("status") in _EXECUTED)
         if count > limit:
