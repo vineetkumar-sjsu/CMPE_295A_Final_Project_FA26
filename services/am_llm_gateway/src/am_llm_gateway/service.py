@@ -191,6 +191,7 @@ class ChatService:
                 messages=messages,
                 max_tokens=req.max_tokens,
                 temperature=req.temperature,
+                json_mode=schema is not None,
             )
         except ProviderUnavailable as exc:
             raise ApiError(503, "MODEL_UNAVAILABLE", str(exc)) from exc
