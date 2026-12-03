@@ -1,0 +1,6 @@
+name: crash
+description: The process dies on attempt 1; the retried attempt 2 succeeds.
+input: {behaviour: crash}
+expect:
+  run_state: succeeded
+  result: {attempt: 2}

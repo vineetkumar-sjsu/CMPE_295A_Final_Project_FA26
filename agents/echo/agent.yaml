@@ -1,0 +1,34 @@
+schema_version: 1
+slug: echo
+name: Echo
+version: 0.1.0
+summary: Platform test fixture that can succeed, ask, crash, hang or fail on demand.
+description: |
+  Internal test fixture (docs/plan/07 §7.1). The run input selects a behaviour:
+  `ok`, `ask`, `exception`, `crash`, `oom`, `hang`, `sleep`, `llm`, `tool` or
+  `fail_retryable`. The platform's end-to-end tests rely on these exact behaviours.
+category: other
+entrypoint_module: echo
+modes: [ready_to_use, configurable]
+triggers: [manual]
+permissions:
+  llm_profiles: [mock]
+  tools: [helpdesk.list_tickets]
+  input: true
+configuration_schema:
+  type: object
+  additionalProperties: false
+  properties:
+    message: {type: string, default: hello, maxLength: 200, title: Message}
+ready_to_use:
+  defaults: {}
+input_schema:
+  type: object
+  additionalProperties: false
+  properties:
+    behaviour:
+      enum: [ok, ask, exception, crash, oom, hang, sleep, llm, tool, fail_retryable]
+      default: ok
+    sleep_s: {type: integer, minimum: 0, maximum: 600, default: 0}
+resources: {cpu: 0.5, memory_mb: 256, active_timeout_s: 900, max_input_wait_s: 3600}
+internal: true

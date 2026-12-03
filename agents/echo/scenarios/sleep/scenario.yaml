@@ -1,0 +1,6 @@
+name: sleep
+description: Sleeps two seconds with progress events, then succeeds.
+input: {behaviour: sleep, sleep_s: 2}
+expect:
+  run_state: succeeded
+  result: {attempt: 1}

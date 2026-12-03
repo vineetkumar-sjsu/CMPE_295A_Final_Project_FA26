@@ -1,0 +1,11 @@
+name: llm
+description: One mock LLM call; its text is returned.
+input: {behaviour: llm}
+llm:
+  rules:
+    - name: echo-reply
+      match: {contains: ["hello"]}
+      respond: {text: "hello from the mock"}
+expect:
+  run_state: succeeded
+  result: {llm: hello from the mock}
