@@ -11,7 +11,7 @@ from typing import Any, Protocol
 
 import docker
 from docker.errors import APIError, ImageNotFound, NotFound
-from docker.types import LogConfig
+from docker.types import IPAMConfig, IPAMPool, LogConfig
 
 
 class DockerNotFound(Exception):
@@ -41,6 +41,10 @@ class DockerOps(Protocol):
     def network_internal(self, name: str) -> bool | None: ...
     def list_networks(self, label: str) -> list[dict[str, Any]]: ...
     def remove_network(self, name: str) -> None: ...
+    def inspect_network(self, name: str) -> dict[str, Any] | None: ...
+    def create_network(self, name: str, *, subnet: str, labels: dict[str, str]) -> None: ...
+    def connect_network(self, network: str, container: str, *, aliases: list[str]) -> None: ...
+    def disconnect_network(self, network: str, container: str) -> None: ...
     def build(self, context_tar: bytes, tag: str, timeout_s: int) -> Iterator[dict[str, Any]]: ...
     def push(self, repository: str, tag: str) -> Iterator[dict[str, Any]]: ...
 
@@ -183,6 +187,40 @@ class EngineDockerOps:
     def remove_network(self, name: str) -> None:
         try:
             self.api.remove_network(name)
+        except Exception as exc:
+            raise _wrap(exc) from exc
+
+    def inspect_network(self, name: str) -> dict[str, Any] | None:
+        try:
+            data: dict[str, Any] = self.api.inspect_network(name)
+            return data
+        except (NotFound, ImageNotFound):
+            return None
+        except Exception as exc:
+            raise _wrap(exc) from exc
+
+    def create_network(self, name: str, *, subnet: str, labels: dict[str, str]) -> None:
+        """An internal bridge network with an explicit subnet (06 §1.3, P2)."""
+        try:
+            self.api.create_network(
+                name,
+                driver="bridge",
+                internal=True,
+                labels=labels,
+                ipam=IPAMConfig(pool_configs=[IPAMPool(subnet=subnet)]),
+            )
+        except Exception as exc:
+            raise _wrap(exc) from exc
+
+    def connect_network(self, network: str, container: str, *, aliases: list[str]) -> None:
+        try:
+            self.api.connect_container_to_network(container, network, aliases=aliases)
+        except Exception as exc:
+            raise _wrap(exc) from exc
+
+    def disconnect_network(self, network: str, container: str) -> None:
+        try:
+            self.api.disconnect_container_from_network(container, network, force=True)
         except Exception as exc:
             raise _wrap(exc) from exc
 

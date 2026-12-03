@@ -23,6 +23,9 @@ class FakeDockerOps:
         self.builds: list[tuple[bytes, str]] = []
         self.pushes: list[tuple[str, str]] = []
         self.healthy = True
+        #: containers that exist outside the fake's own list (the broker)
+        self.external: set[str] = {"am-broker"}
+        self.fail_network = False
 
     def ping(self) -> bool:
         return self.healthy
@@ -39,6 +42,9 @@ class FakeDockerOps:
         if spec["name"] in self.containers:
             raise DockerConflict("name in use")
         self.created_specs.append(spec)
+        net = spec["host_config"].get("network_mode")
+        if net in self.networks:
+            self.networks[net].setdefault("Containers", {})[spec["name"]] = {"Name": spec["name"]}
         self.containers[spec["name"]] = {
             "State": {"Status": "created", "ExitCode": 0, "OOMKilled": False},
             "Created": "2026-12-03T10:00:00.123456789Z",
@@ -79,6 +85,8 @@ class FakeDockerOps:
         if name not in self.containers:
             raise DockerNotFound(name)
         del self.containers[name]
+        for net in self.networks.values():
+            (net.get("Containers") or {}).pop(name, None)
 
     def list_containers(self, label: str, *, all_states: bool) -> list[dict[str, Any]]:
         key, _, value = label.partition("=")
@@ -105,7 +113,43 @@ class FakeDockerOps:
         ]
 
     def remove_network(self, name: str) -> None:
-        self.networks.pop(name, None)
+        if name not in self.networks:
+            raise DockerNotFound(name)
+        if self.networks[name].get("Containers"):
+            raise DockerError(f"network {name} has active endpoints")
+        del self.networks[name]
+
+    def inspect_network(self, name: str) -> dict[str, Any] | None:
+        net = self.networks.get(name)
+        return None if net is None else {"Name": name, **net}
+
+    def create_network(self, name: str, *, subnet: str, labels: dict[str, str]) -> None:
+        if self.fail_network:
+            raise DockerError("network create failed")
+        if name in self.networks:
+            raise DockerConflict(f"network {name} exists")
+        self.networks[name] = {
+            "Internal": True,
+            "Labels": dict(labels),
+            "IPAM": {"Config": [{"Subnet": subnet}]},
+            "Containers": {},
+            "Created": "2026-12-03T10:00:00.000000000Z",
+        }
+
+    def connect_network(self, network: str, container: str, *, aliases: list[str]) -> None:
+        if network not in self.networks:
+            raise DockerNotFound(network)
+        if container not in self.containers and container not in self.external:
+            raise DockerNotFound(container)
+        members = self.networks[network].setdefault("Containers", {})
+        members[container] = {"Name": container, "Aliases": list(aliases)}
+
+    def disconnect_network(self, network: str, container: str) -> None:
+        if network not in self.networks:
+            raise DockerNotFound(network)
+        members = self.networks[network].get("Containers") or {}
+        for key in [k for k, v in members.items() if container in (k, v.get("Name"))]:
+            del members[key]  # by id or by name, like the Engine API
 
     def build(self, context_tar: bytes, tag: str, timeout_s: int) -> Iterator[dict[str, Any]]:
         self.builds.append((context_tar, tag))
