@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -225,11 +226,21 @@ def run_project(
     llm: Literal["mock", "live"] = "mock",
     gateway_url: str | None = None,
     timeout_s: float = 120,
+    extra_dirs: Sequence[Path] = (),
 ) -> list[ScenarioOutcome]:
-    """Run one scenario (by name) or all of a project's scenarios. Used by `agentmkt test`."""
+    """Run one scenario (by name) or all of a project's scenarios. Used by `agentmkt test`.
+
+    `extra_dirs` adds scenario directories outside the project (e.g.
+    `evaluation/scenarios/<slug>/`), each holding `<name>/scenario.yaml` folders.
+    """
     project_dir = Path(project_dir).resolve()
     manifest = load_project(project_dir)
     dirs = list_scenarios(project_dir)
+    for extra in extra_dirs:
+        root = Path(extra).resolve()
+        if not root.is_dir():
+            raise ProjectError(f"{root}: not a directory")
+        dirs += sorted(d for d in root.iterdir() if (d / "scenario.yaml").is_file())
     if scenario != "all":
         dirs = [d for d in dirs if d.name == scenario]
         if not dirs:

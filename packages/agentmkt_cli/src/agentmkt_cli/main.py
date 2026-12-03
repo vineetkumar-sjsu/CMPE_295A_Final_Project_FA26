@@ -169,9 +169,22 @@ def _outcome_dict(outcome: Any) -> dict[str, Any]:
 @click.option("--llm", type=click.Choice(["mock", "live"]), default="mock", show_default=True)
 @click.option("--llm-gateway-url", default="http://localhost:8300", show_default=True)
 @click.option("--timeout", "timeout_s", type=float, default=120.0, show_default=True)
+@click.option(
+    "--extra",
+    "extra_dirs",
+    multiple=True,
+    type=click.Path(path_type=Path),
+    help="Additional scenario directory, e.g. evaluation/scenarios/<slug> (repeatable).",
+)
 @click.pass_obj
 def test(
-    obj: Ctx, path: Path, scenario: str, llm: str, llm_gateway_url: str, timeout_s: float
+    obj: Ctx,
+    path: Path,
+    scenario: str,
+    llm: str,
+    llm_gateway_url: str,
+    timeout_s: float,
+    extra_dirs: tuple[Path, ...],
 ) -> None:
     """Run the project's scenarios against a local fake platform."""
     try:
@@ -186,6 +199,7 @@ def test(
             llm=mode,
             gateway_url=llm_gateway_url if mode == "live" else None,
             timeout_s=timeout_s,
+            extra_dirs=extra_dirs,
         )
     except ProjectError as exc:
         fail(str(exc))
