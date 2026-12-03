@@ -58,7 +58,34 @@ def probe() -> None:
         "control-api": can_connect("control-api", 8000),
         "host.docker.internal": can_connect("host.docker.internal", 80),
     }
+    try:  # test 7: under gVisor the kernel log mentions it
+        out["dmesg"] = subprocess.run(["dmesg"], capture_output=True, text=True, timeout=5).stdout[
+            :2000
+        ]
+    except (OSError, subprocess.SubprocessError):
+        out["dmesg"] = None
     print("PROBE " + json.dumps(out), flush=True)
+
+
+def serve() -> None:
+    """A peer agent listening on 8080 (the P2 isolation test tries to reach it)."""
+    import http.server
+
+    class Ok(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.end_headers()
+
+    http.server.HTTPServer(("0.0.0.0", 8080), Ok).serve_forever()
+
+
+def peer(address: str) -> None:
+    try:
+        with urllib.request.urlopen("http://broker:8100/", timeout=5) as resp:
+            broker: object = resp.status
+    except Exception as exc:
+        broker = f"error: {exc}"
+    print("PEER " + json.dumps({"peer": can_connect(address, 8080), "broker": broker}), flush=True)
 
 
 def hog() -> None:
@@ -93,6 +120,10 @@ def main() -> None:
         forkbomb()
     elif mode == "sleep":
         time.sleep(300)
+    elif mode == "serve":
+        serve()
+    elif mode.startswith("peer:"):
+        peer(mode.removeprefix("peer:"))
     else:
         sys.exit(f"unknown mode {mode}")
 

@@ -52,8 +52,33 @@ In the Compose stack it runs as root with the Docker socket mounted (docs/plan/0
 - **Deadline:** the container carries the label `io.agentmkt.deadline` (unix time =
   create time + `deadline_s`). The GC loop kills running run containers past it.
 - **GC** (every 60 s): removes run containers that exited (or never started) more than 10 minutes
-  ago, kills overdue ones, and removes `io.agentmkt.kind=run-net` networks without containers
-  (P2 per-run networks).
+  ago, kills overdue ones, and removes orphaned per-run networks (below).
+- **Per-run networks (P2, `networks.py`, default on: `AM_PER_RUN_NETWORKS=true`):**
+  - Each attempt gets `am-run-<run_id[:12]>-<attempt>`: an internal bridge network labelled
+    `io.agentmkt.kind=run-net` with an explicit /28 from `AM_RUN_NET_POOL` (10.89.0.0/16), the
+    lowest /28 that overlaps no existing run-net. Lookup, allocation and creation happen under
+    one process-wide lock, so concurrent creates never pick the same subnet. A full pool is
+    `500 RUNTIME_ERROR`.
+  - The broker container (`AM_BROKER_CONTAINER`) is connected with alias `broker`; the agent is
+    created with that network as its only network (`network_mode`).
+  - Create stays idempotent: an existing container returns `created: false` without touching the
+    network; an existing network is reused and the broker is connected only if missing. If the
+    broker container is missing, or create/start fails, the network is removed again and the
+    call is `500 RUNTIME_ERROR`.
+  - `DELETE /containers/{ref}` derives the network name from the ref, disconnects every member
+    (the broker) and removes it; a missing network is fine.
+  - GC treats a run-net with no member other than the broker as orphaned, but only once it is
+    older than 2 minutes (a network is briefly agent-less between creation and container start).
+  - `AM_PER_RUN_NETWORKS=false` restores the P1 shared `AM_AGENT_NETWORK`. Capacity reports
+    `per_run_networks` from the setting; `agent_network_internal` still describes
+    `AM_AGENT_NETWORK`.
+- **gVisor (`AM_OCI_RUNTIME=runsc`):** containers get `Runtime: runsc`; the docker test suite
+  reads the same variable (`AM_OCI_RUNTIME=runsc make verify-sandbox`, CI job
+  `sandbox-gvisor`). Test 7 asserts `HostConfig.Runtime == "runsc"`, and that `dmesg` inside the
+  container mentions gVisor when the image ships `dmesg` (the slim base image may not).
+- **Docker tests** use random run ids (tracked for cleanup): ids sharing a 12-character prefix
+  would share one per-run network. A shared-network control test proves the peer check can
+  detect reachability.
 - **Agent env:** containers are created with `use_config_proxy=False`, so the daemon user's proxy
   settings are never injected. The env holds exactly the four `PLATFORM_*` keys (plus the image's
   own variables such as `PATH`).
