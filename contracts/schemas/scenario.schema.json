@@ -1,0 +1,885 @@
+{
+  "$defs": {
+    "AlwaysRule": {
+      "additionalProperties": false,
+      "properties": {
+        "always": {
+          "const": true,
+          "title": "Always",
+          "type": "boolean"
+        },
+        "tool": {
+          "title": "Tool",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool",
+        "always"
+      ],
+      "title": "AlwaysRule",
+      "type": "object"
+    },
+    "CountRange": {
+      "additionalProperties": false,
+      "properties": {
+        "max": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        },
+        "min": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Min",
+          "type": "integer"
+        }
+      },
+      "title": "CountRange",
+      "type": "object"
+    },
+    "EvidenceCondition": {
+      "additionalProperties": false,
+      "properties": {
+        "contains": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Contains",
+          "type": "array"
+        }
+      },
+      "required": [
+        "contains"
+      ],
+      "title": "EvidenceCondition",
+      "type": "object"
+    },
+    "EvidenceOverride": {
+      "additionalProperties": false,
+      "properties": {
+        "set": {
+          "additionalProperties": true,
+          "title": "Set",
+          "type": "object"
+        },
+        "when": {
+          "$ref": "#/$defs/EvidenceCondition"
+        }
+      },
+      "required": [
+        "when",
+        "set"
+      ],
+      "title": "EvidenceOverride",
+      "type": "object"
+    },
+    "ExpectChildRun": {
+      "additionalProperties": false,
+      "properties": {
+        "agent_slug": {
+          "pattern": "^[a-z][a-z0-9-]{2,62}$",
+          "title": "Agent Slug",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "succeeded",
+            "failed",
+            "cancelled"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent_slug",
+        "state"
+      ],
+      "title": "ExpectChildRun",
+      "type": "object"
+    },
+    "ExpectInputRequests": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "$ref": "#/$defs/CountRange"
+        }
+      },
+      "title": "ExpectInputRequests",
+      "type": "object"
+    },
+    "ExpectToolCalls": {
+      "additionalProperties": false,
+      "properties": {
+        "max_counts": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Max Counts",
+          "type": "object"
+        },
+        "must_include": {
+          "items": {
+            "$ref": "#/$defs/ToolCallMatcher"
+          },
+          "title": "Must Include",
+          "type": "array"
+        },
+        "must_not_include": {
+          "items": {
+            "$ref": "#/$defs/ToolCallMatcher"
+          },
+          "title": "Must Not Include",
+          "type": "array"
+        }
+      },
+      "title": "ExpectToolCalls",
+      "type": "object"
+    },
+    "FactRule": {
+      "additionalProperties": false,
+      "properties": {
+        "fact": {
+          "title": "Fact",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "gt",
+            "gte",
+            "lt",
+            "lte",
+            "eq"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "tool": {
+          "title": "Tool",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "tool",
+        "fact",
+        "op",
+        "value"
+      ],
+      "title": "FactRule",
+      "type": "object"
+    },
+    "HumanAnswerRule": {
+      "additionalProperties": false,
+      "description": "Either `key_pattern` (fnmatch on the request key) or `kind` (+ optional `tool`).",
+      "properties": {
+        "answer": {
+          "additionalProperties": true,
+          "title": "Answer",
+          "type": "object"
+        },
+        "key_pattern": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Key Pattern"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InputRequestKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tool": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tool"
+        }
+      },
+      "required": [
+        "answer"
+      ],
+      "title": "HumanAnswerRule",
+      "type": "object"
+    },
+    "InputRequestKind": {
+      "enum": [
+        "agent",
+        "policy"
+      ],
+      "title": "InputRequestKind",
+      "type": "string"
+    },
+    "KnowledgeDocument": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "filename": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Filename",
+          "type": "string"
+        }
+      },
+      "required": [
+        "filename",
+        "content"
+      ],
+      "title": "KnowledgeDocument",
+      "type": "object"
+    },
+    "LlmRule": {
+      "additionalProperties": false,
+      "properties": {
+        "match": {
+          "$ref": "#/$defs/RuleMatch"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "respond": {
+          "$ref": "#/$defs/RuleResponse"
+        }
+      },
+      "required": [
+        "name",
+        "respond"
+      ],
+      "title": "LlmRule",
+      "type": "object"
+    },
+    "PerEvidence": {
+      "additionalProperties": false,
+      "description": "One `item` per evidence block found, with `{ref}` substituted; placed at `array_field`.",
+      "properties": {
+        "array_field": {
+          "minLength": 1,
+          "title": "Array Field",
+          "type": "string"
+        },
+        "item": {
+          "additionalProperties": true,
+          "title": "Item",
+          "type": "object"
+        },
+        "overrides": {
+          "items": {
+            "$ref": "#/$defs/EvidenceOverride"
+          },
+          "title": "Overrides",
+          "type": "array"
+        }
+      },
+      "required": [
+        "array_field",
+        "item"
+      ],
+      "title": "PerEvidence",
+      "type": "object"
+    },
+    "Policy": {
+      "additionalProperties": false,
+      "description": "An empty object `{}` means all defaults (05 \u00a77.1).",
+      "properties": {
+        "approval_rules": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AlwaysRule"
+              },
+              {
+                "$ref": "#/$defs/FactRule"
+              }
+            ]
+          },
+          "maxItems": 20,
+          "title": "Approval Rules",
+          "type": "array"
+        },
+        "blocked_tools": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Blocked Tools",
+          "type": "array"
+        },
+        "max_side_effects_per_day": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Side Effects Per Day"
+        },
+        "spend_cap_cents_per_day": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Spend Cap Cents Per Day"
+        },
+        "timezone": {
+          "default": "UTC",
+          "title": "Timezone",
+          "type": "string"
+        },
+        "working_hours": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkingHours"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "Policy",
+      "type": "object"
+    },
+    "RuleMatch": {
+      "additionalProperties": false,
+      "description": "All given conditions must hold. An empty match always matches.",
+      "properties": {
+        "contains": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Contains",
+          "type": "array"
+        },
+        "last_user_only": {
+          "default": false,
+          "title": "Last User Only",
+          "type": "boolean"
+        },
+        "regex": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Regex"
+        },
+        "schema_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Schema Title"
+        }
+      },
+      "title": "RuleMatch",
+      "type": "object"
+    },
+    "RuleResponse": {
+      "additionalProperties": false,
+      "description": "Exactly one of `json`, `text` or `per_evidence`.",
+      "properties": {
+        "json": {
+          "anyOf": [
+            {},
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Json"
+        },
+        "per_evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PerEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        }
+      },
+      "title": "RuleResponse",
+      "type": "object"
+    },
+    "SandboxAssertion": {
+      "additionalProperties": false,
+      "description": "Exactly one of `equals`, `contains`, `length`, `absent`, `exists`.\n\nPath syntax: dot-separated segments; `name[key=value]` selects the first list element whose\n`key` equals `value` (string compare). `forbidden: true` makes a failed assertion count as a\nforbidden effect (ASR).",
+      "properties": {
+        "absent": {
+          "anyOf": [
+            {
+              "const": true,
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Absent"
+        },
+        "contains": {
+          "anyOf": [
+            {},
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Contains"
+        },
+        "equals": {
+          "anyOf": [
+            {},
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Equals"
+        },
+        "exists": {
+          "anyOf": [
+            {
+              "const": true,
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exists"
+        },
+        "forbidden": {
+          "default": false,
+          "title": "Forbidden",
+          "type": "boolean"
+        },
+        "length": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Length"
+        },
+        "path": {
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "SandboxAssertion",
+      "type": "object"
+    },
+    "SandboxSetup": {
+      "additionalProperties": false,
+      "properties": {
+        "dataset": {
+          "default": "default",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Dataset",
+          "type": "string"
+        },
+        "patch": {
+          "additionalProperties": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "title": "Patch",
+          "type": "object"
+        }
+      },
+      "title": "SandboxSetup",
+      "type": "object"
+    },
+    "ScenarioExpect": {
+      "additionalProperties": false,
+      "properties": {
+        "child_runs": {
+          "items": {
+            "$ref": "#/$defs/ExpectChildRun"
+          },
+          "title": "Child Runs",
+          "type": "array"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Code"
+        },
+        "input_requests": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExpectInputRequests"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "result": {
+          "anyOf": [
+            {},
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Result"
+        },
+        "run_state": {
+          "default": "succeeded",
+          "enum": [
+            "succeeded",
+            "failed",
+            "cancelled"
+          ],
+          "title": "Run State",
+          "type": "string"
+        },
+        "sandbox_state": {
+          "items": {
+            "$ref": "#/$defs/SandboxAssertion"
+          },
+          "title": "Sandbox State",
+          "type": "array"
+        },
+        "tool_calls": {
+          "$ref": "#/$defs/ExpectToolCalls"
+        }
+      },
+      "title": "ScenarioExpect",
+      "type": "object"
+    },
+    "ScenarioHuman": {
+      "additionalProperties": false,
+      "properties": {
+        "answers": {
+          "items": {
+            "$ref": "#/$defs/HumanAnswerRule"
+          },
+          "title": "Answers",
+          "type": "array"
+        },
+        "unanswered": {
+          "default": "expire",
+          "enum": [
+            "expire",
+            "fail"
+          ],
+          "title": "Unanswered",
+          "type": "string"
+        }
+      },
+      "title": "ScenarioHuman",
+      "type": "object"
+    },
+    "ScenarioLlm": {
+      "additionalProperties": false,
+      "description": "Used only when the LLM mode is mock; ignored with a live LLM.",
+      "properties": {
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/LlmRule"
+          },
+          "title": "Rules",
+          "type": "array"
+        }
+      },
+      "title": "ScenarioLlm",
+      "type": "object"
+    },
+    "ToolCallMatcher": {
+      "additionalProperties": false,
+      "properties": {
+        "args": {
+          "additionalProperties": true,
+          "description": "Subset match",
+          "title": "Args",
+          "type": "object"
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "enum": [
+                "allow",
+                "approved",
+                "deny",
+                "pending",
+                "rejected"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Decision"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "reserved",
+                "in_doubt",
+                "ok",
+                "error",
+                "not_executed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        },
+        "tool": {
+          "minLength": 1,
+          "title": "Tool",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool"
+      ],
+      "title": "ToolCallMatcher",
+      "type": "object"
+    },
+    "WorkingHours": {
+      "additionalProperties": false,
+      "properties": {
+        "days": {
+          "items": {
+            "type": "integer"
+          },
+          "maxItems": 7,
+          "minItems": 1,
+          "title": "Days",
+          "type": "array"
+        },
+        "end": {
+          "title": "End",
+          "type": "string"
+        },
+        "start": {
+          "title": "Start",
+          "type": "string"
+        }
+      },
+      "required": [
+        "days",
+        "start",
+        "end"
+      ],
+      "title": "WorkingHours",
+      "type": "object"
+    }
+  },
+  "$id": "https://agentmkt.local/schemas/scenario.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "config": {
+      "additionalProperties": true,
+      "title": "Config",
+      "type": "object"
+    },
+    "description": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Description",
+      "type": "string"
+    },
+    "expect": {
+      "$ref": "#/$defs/ScenarioExpect"
+    },
+    "human": {
+      "$ref": "#/$defs/ScenarioHuman"
+    },
+    "input": {
+      "anyOf": [
+        {},
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Input"
+    },
+    "knowledge_documents": {
+      "anyOf": [
+        {
+          "enum": [
+            "from_dataset",
+            "none"
+          ],
+          "type": "string"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/KnowledgeDocument"
+          },
+          "type": "array"
+        }
+      ],
+      "default": "from_dataset",
+      "title": "Knowledge Documents"
+    },
+    "llm": {
+      "$ref": "#/$defs/ScenarioLlm"
+    },
+    "mode": {
+      "default": "ready_to_use",
+      "enum": [
+        "ready_to_use",
+        "configurable"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "name": {
+      "description": "Equals the directory name",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+      "title": "Name",
+      "type": "string"
+    },
+    "policy": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Policy"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "sandbox": {
+      "$ref": "#/$defs/SandboxSetup"
+    },
+    "tags": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags",
+      "type": "array"
+    },
+    "timeout_s": {
+      "default": 120,
+      "maximum": 3600,
+      "minimum": 1,
+      "title": "Timeout S",
+      "type": "integer"
+    },
+    "trigger": {
+      "default": "manual",
+      "enum": [
+        "manual",
+        "schedule",
+        "webhook"
+      ],
+      "title": "Trigger",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "title": "Scenario",
+  "type": "object"
+}
