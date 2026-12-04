@@ -3,10 +3,14 @@ import type { RouteObject, createBrowserRouter } from "react-router";
 
 import { PUBLIC_PATHS, loginPath, setUnauthorizedHandler } from "./api/client";
 import { AppLayout, RequireAuth, RequireRole } from "./components/Layout";
-import { PageHeader } from "./components/ui";
 import { meKey } from "./features/auth/hooks";
 import { AgentDetailPage } from "./pages/AgentDetailPage";
 import { ApprovalPage, ApprovalsPage } from "./pages/ApprovalsPage";
+import {
+  DeveloperAgentPage,
+  DeveloperHomePage,
+  DeveloperVersionPage,
+} from "./pages/DeveloperPages";
 import { InstallationPage } from "./pages/InstallationPage";
 import { InstallationsPage } from "./pages/InstallationsPage";
 import { InstallWizardPage } from "./pages/InstallWizardPage";
@@ -16,6 +20,7 @@ import { AdminOverviewPage, HomeRedirect, NotFoundPage } from "./pages/MiscPages
 import { RunPage } from "./pages/RunPage";
 import { RunsPage } from "./pages/RunsPage";
 import { SignupPage } from "./pages/SignupPage";
+import { TokensPage } from "./pages/TokensPage";
 
 /** Every route of the SPA (08 §2). Exported for tests (`createMemoryRouter(routes)`). */
 export const routes: RouteObject[] = [
@@ -46,8 +51,10 @@ export const routes: RouteObject[] = [
       {
         element: <RequireRole role="developer" />,
         children: [
-          { path: "/developer", element: <PageHeader title="My agents" /> },
-          { path: "/developer/tokens", element: <PageHeader title="API tokens" /> },
+          { path: "/developer", element: <DeveloperHomePage /> },
+          { path: "/developer/agents/:slug", element: <DeveloperAgentPage /> },
+          { path: "/developer/versions/:id", element: <DeveloperVersionPage /> },
+          { path: "/developer/tokens", element: <TokensPage /> },
         ],
       },
       {
