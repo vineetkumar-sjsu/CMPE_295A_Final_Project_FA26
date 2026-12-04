@@ -8,7 +8,7 @@ export interface CatalogParams {
   category?: string;
   mode?: "ready_to_use" | "configurable";
   pricing_model?: "free" | "per_run" | "monthly";
-  sort?: "relevance" | "newest";
+  sort?: "relevance" | "reliability" | "newest";
 }
 
 /** `["catalog", params]`, paged with `next_cursor`. */
@@ -32,6 +32,20 @@ export function useAgent(slug: string | undefined) {
     enabled: !!slug,
     queryFn: () =>
       unwrap(api.GET("/api/v1/catalog/agents/{slug}", { params: { path: { slug: slug! } } })),
+  });
+}
+
+/** P2 certification report of a listed version (08 §3.7, public view). */
+export function useCertification(slug: string | undefined, version: string | undefined) {
+  return useQuery({
+    queryKey: ["certification", slug, version],
+    enabled: !!slug && !!version,
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/catalog/agents/{slug}/versions/{version}/certification", {
+          params: { path: { slug: slug!, version: version! } },
+        }),
+      ),
   });
 }
 

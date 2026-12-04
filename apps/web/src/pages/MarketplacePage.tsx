@@ -112,6 +112,7 @@ export function MarketplacePage() {
             className={inputClass}
           >
             <option value="relevance">Relevance</option>
+            <option value="reliability">Reliability</option>
             <option value="newest">Newest</option>
           </select>
         </div>

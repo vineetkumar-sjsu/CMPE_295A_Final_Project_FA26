@@ -6,6 +6,9 @@ import { AppLayout, RequireAuth, RequireRole } from "./components/Layout";
 import { meKey } from "./features/auth/hooks";
 import { AgentDetailPage } from "./pages/AgentDetailPage";
 import { ApprovalPage, ApprovalsPage } from "./pages/ApprovalsPage";
+import { AuditPage } from "./pages/AuditPage";
+import { CertificationPage } from "./pages/CertificationPage";
+import { ConnectionsPage } from "./pages/ConnectionsPage";
 import {
   DeveloperAgentPage,
   DeveloperHomePage,
@@ -21,6 +24,7 @@ import { RunPage } from "./pages/RunPage";
 import { RunsPage } from "./pages/RunsPage";
 import { SignupPage } from "./pages/SignupPage";
 import { TokensPage } from "./pages/TokensPage";
+import { UsagePage } from "./pages/UsagePage";
 
 /** Every route of the SPA (08 §2). Exported for tests (`createMemoryRouter(routes)`). */
 export const routes: RouteObject[] = [
@@ -40,12 +44,19 @@ export const routes: RouteObject[] = [
           { path: "/marketplace", element: <MarketplacePage /> },
           { path: "/marketplace/:slug", element: <AgentDetailPage /> },
           { path: "/marketplace/:slug/install", element: <InstallWizardPage /> },
+          {
+            path: "/marketplace/:slug/versions/:version/certification",
+            element: <CertificationPage />,
+          },
           { path: "/installations", element: <InstallationsPage /> },
           { path: "/installations/:id", element: <InstallationPage /> },
           { path: "/runs", element: <RunsPage /> },
           { path: "/runs/:id", element: <RunPage /> },
           { path: "/approvals", element: <ApprovalsPage /> },
           { path: "/approvals/:id", element: <ApprovalPage /> },
+          { path: "/connections", element: <ConnectionsPage /> },
+          { path: "/usage", element: <UsagePage /> },
+          { path: "/audit", element: <AuditPage /> },
         ],
       },
       {
