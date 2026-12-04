@@ -51,8 +51,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from am_broker import __version__
 from am_broker.auth import Principal, authenticate
 from am_broker.control import ControlClient
+from am_broker.crypto import Vault
 from am_broker.executor import Executor, LiveBackend
 from am_broker.settings import Settings
+from am_broker.stripe_live import LiveStripe
 from am_broker.tokens import mint_for_run, refresh_if_needed, verify
 from am_broker.upstream import Upstream
 
@@ -431,7 +433,9 @@ def _human(req: dict[str, Any]) -> dict[str, Any]:
     return {k: req.get(k) for k in ("id", "state", "answer", "deadline_at")}
 
 
-def _internal_router(settings: Settings, catalog: ToolCatalog, vault: Any = None) -> APIRouter:
+def _internal_router(
+    settings: Settings, catalog: ToolCatalog, vault: Vault | None = None
+) -> APIRouter:
     router = APIRouter(
         prefix="/internal/v1",
         tags=["internal"],
@@ -462,14 +466,24 @@ def _internal_router(settings: Settings, catalog: ToolCatalog, vault: Any = None
         """P2 (vault)."""
         if vault is None:
             raise ApiError(501, "NOT_IMPLEMENTED", "The vault is not configured")
-        result: SecretsResponse = await vault.encrypt_and_verify(body)
-        return result
+        return await vault.encrypt_and_verify(body)
 
     @router.get("/tools", response_model=ToolsResponse)
     async def tools_view() -> dict[str, Any]:
         return {"items": [t.model_dump(mode="json") for t in catalog.tools]}
 
     return router
+
+
+def build_vault(settings: Settings) -> Vault | None:
+    """The vault, when `AM_BROKER_MASTER_KEYS` is set (P2); otherwise None."""
+    if not settings.broker_master_keys.strip():
+        return None
+    return Vault(
+        settings.broker_master_keys,
+        settings.broker_active_key_version,
+        stripe_api_base=settings.stripe_api_base,
+    )
 
 
 def create_app(
@@ -480,6 +494,9 @@ def create_app(
 ) -> FastAPI:
     """Agent-facing app on port 8100: `/sdk/v1/*` and (P3) `/mcp`."""
     settings = settings or Settings()
+    if live is None:
+        vault = build_vault(settings)
+        live = LiveStripe(vault, api_base=settings.stripe_api_base) if vault else None
     broker = Broker(settings, live=live, transport=transport)
 
     app = create_base_app(service_name=settings.service_name, version=__version__)
@@ -495,9 +512,10 @@ def create_app(
     return app
 
 
-def create_internal_app(settings: Settings | None = None, *, vault: Any = None) -> FastAPI:
+def create_internal_app(settings: Settings | None = None, *, vault: Vault | None = None) -> FastAPI:
     """Platform-only app on port 8101: `/internal/v1/*` (run tokens, secrets)."""
     settings = settings or Settings()
+    vault = vault or build_vault(settings)
     app = create_base_app(service_name=f"{settings.service_name}-internal", version=__version__)
     app.include_router(_internal_router(settings, load_catalog(settings), vault))
     return app

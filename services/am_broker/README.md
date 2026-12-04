@@ -29,6 +29,8 @@ AGENTMKT_CONFORMANCE_TARGET=am_broker.testing:conformance_target \
 | `upstream.py` | pooled clients (control 200, llm-gateway 100, demo-saas 100), error mapping, TTL cache |
 | `control.py` | typed calls to control-api `/internal/v1` |
 | `executor.py` | the tool algorithm (05 §3.3), facts (§6.3), approvals (§4), back ends, reporting |
+| `crypto.py` | vault: AES-256-GCM with versioned keys, `/internal/v1/secrets` verification (05 §5) |
+| `stripe_live.py` | live Stripe (test mode) back end for configurable installs (05 §6.4) |
 | `app.py` | routes for both listeners |
 | `testing.py` | `FakeControl`, `BrokerHarness` and the conformance target (tests only) |
 
@@ -79,7 +81,20 @@ AGENTMKT_CONFORMANCE_TARGET=am_broker.testing:conformance_target \
 - **Conformance target:** `am_broker.testing` runs the real broker over HTTP with a fake
   control-api (using `am_policy.evaluate`, as control-api does), NG's gateway in mock mode and a
   real demo-saas, all in-process. A connected live connector is served by the sandbox there
-  (no Stripe in tests). Workspaces are written straight to the demo-saas data directory so that
+  unless the fake run carries an encrypted secret; then the live back end talks to a local fake
+  Stripe server (`tests/test_vault_stripe.py`). The harness points `stripe_api_base` at
+  `http://stripe.invalid`, so no test can reach api.stripe.com. Workspaces are written straight to the demo-saas data directory so that
   demo-saas's asyncio locks live in one event loop.
-- **P3:** `/sdk/v1/agents/*` and `/mcp` still answer `501`. **P2 vault:** `/internal/v1/secrets`
-  answers `501` until the vault is configured (P2-SP-02).
+- **P3:** `/sdk/v1/agents/*` and `/mcp` still answer `501`.
+- **Vault (P2):** enabled when `AM_BROKER_MASTER_KEYS` is set (otherwise `/internal/v1/secrets`
+  answers `501`). A key is checked for `sk_live_`/`rk_live_` (`LIVE_KEY_NOT_ALLOWED`), then for
+  the test-key format, then `GET /v1/customers?limit=1`: 200 or 403 (restricted key) verify it,
+  401 returns `verified=false, error_code=CREDENTIAL_INVALID` with no ciphertext. Plaintext is
+  decrypted per call, never cached or logged; Stripe exceptions are re-raised `from None`.
+- **Live Stripe:** uses the official `stripe` SDK (async, httpx transport, no SDK retries:
+  02 §5 retry rules belong to the caller). P2 tools only: `find_customer`, `get_customer`,
+  `list_charges`, `create_refund`, `list_products`; other tools answer
+  `TOOL_ERROR/PROVIDER_ERROR` in live mode until P3. A `pending` refund is reported as
+  `succeeded` (the catalog has only that status). Stripe 404 maps to `NOT_FOUND`,
+  401/403 to `PROVIDER_ERROR`, already-refunded/over-amount to `CONFLICT`, other 400s to
+  `INVALID_ARGS`, 5xx and network errors to `502 UPSTREAM_ERROR`.
