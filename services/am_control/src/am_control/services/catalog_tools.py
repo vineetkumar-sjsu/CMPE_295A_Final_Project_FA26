@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 
 import structlog
-import yaml
 
 log = structlog.get_logger()
 
@@ -92,14 +91,10 @@ def _from_any(raw: Any) -> Catalog:
 
 
 def load_catalog(path: str) -> Catalog:
-    try:
-        from am_contracts.tools import load_tool_catalog  # type: ignore[import-not-found]
-    except ImportError:
-        load_tool_catalog = None
+    from am_contracts.tools import load_tool_catalog
+
     p = Path(path)
     if not p.exists():
         log.warning("tool_catalog.missing", path=path)
         return Catalog(tools={}, connectors={})
-    if load_tool_catalog is not None:
-        return _from_any(load_tool_catalog(p))
-    return _from_any(yaml.safe_load(p.read_text()) or {})
+    return _from_any(load_tool_catalog(p))
