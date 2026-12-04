@@ -61,6 +61,25 @@ jobs:
         uses: actions/upload-artifact@v7
         with: {name: compose-logs, path: compose-logs.txt}
 
+  # The Phase 2 demo needs a stack started with AM_PLATFORM_PHASE=2 (certification, P2 tools);
+  # the e2e job above runs phase 1, where test_phase2_demo skips.
+  e2e-phase2:
+    runs-on: ubuntu-24.04
+    needs: [unit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with: {version: "${{ env.UV_VERSION }}"}
+      - run: uv sync --locked
+      - run: cp .env.example .env && sed -i 's/^AM_PLATFORM_PHASE=1$/AM_PLATFORM_PHASE=2/' .env
+      - run: make up
+      - run: make demo-p2-check
+      - if: failure()
+        run: docker compose logs --no-color > compose-logs.txt
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with: {name: compose-logs-phase2, path: compose-logs.txt}
+
   # P2-NG-02 (owner NG): the runtime hardening suite (docs/plan/06 §1.3 tests 1-7) under gVisor.
   sandbox-gvisor:
     runs-on: ubuntu-24.04

@@ -1,7 +1,7 @@
 """Automated Phase 1 demo (docs/plan/10 §6) with the mock LLM: `make demo-p1-check`."""
 
 import pytest
-from helpers import Session, cli, require_agent, require_broker, unique_email
+from helpers import Session, cli, require_agent, require_broker, require_phase, unique_email
 
 pytestmark = pytest.mark.e2e
 
@@ -9,6 +9,7 @@ pytestmark = pytest.mark.e2e
 def test_phase1_demo() -> None:
     project = require_agent("support_triage")
     require_broker()
+    require_phase(1)
     login = cli("login", "--email", "dev@demo.local", env={"AGENTMKT_PASSWORD": "demo-password-1"})
     if login.returncode != 0:
         pytest.skip(f"agentmkt CLI not usable yet: {login.stderr[-300:]}")
