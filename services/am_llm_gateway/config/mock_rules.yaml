@@ -196,6 +196,10 @@ rules:
 - name: support-refund-answer
   match:
     schema_title: Answer
+    # Only support-refund's FAQ prompt: a bare "Answer" schema from any other caller (e.g. the
+    # SDK conformance suite) falls through to a schema-derived instance.
+    contains:
+    - knowledge passages
   respond:
     json:
       reply: Thanks for asking! Here is what our help center says about this; reply if you need anything
