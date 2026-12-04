@@ -6,11 +6,22 @@ Spec: see `docs/plan/` (start with README.md).
 
 ## Implementation decisions
 
-Implemented in P1-SP-02: `Workspace` (helpdesk tools, Stripe P2 subset), the `default` and
-`empty` datasets, patches, idempotency, event log, and `tax` (full tables). The P3 tools
-(`stripe.sales_summary`, `update_product_price`, invoices, `market.*`) and the P3 dataset entities
-(daily sales, competitor prices, reviews, pending invoice items) are not implemented yet; calling
-them raises `ToolError("INVALID_ARGS")`.
+Implemented in P1-SP-02 and P2-SP-03: `Workspace` with every sandbox tool of 06 §3.3 (helpdesk,
+all `stripe.*` including invoices and price changes, `market.*`, and the internal
+`stripe._get_invoice` used by the broker for facts), the full `default` dataset of 06 §3.2, the
+`empty` dataset, patches, idempotency, event log, and `tax` (full tables).
+
+- **Stable P1 ids.** Daily sales, competitor prices, reviews and pending invoice items come from a
+  second RNG (`Random(f"{seed}:market")`), so adding them did not change any customer, charge,
+  ticket, product or price id that scenarios and mock rules reference.
+- **Internal tools.** `stripe._get_invoice` is not in the catalog; `INTERNAL_TOOLS` holds its input
+  schema. It never logs or stores idempotency results.
+- **Tool details the spec leaves open.** `sales_summary` returns the newest `days` rows, oldest
+  first. `update_product_price` keeps the old price's interval. `create_draft_invoice` takes all of
+  the customer's pending items; tax is `(subtotal × bps + 5000) // 10000` (half up).
+  `finalize_invoice` returns `hosted_invoice_url: null`. Market tools answer `NOT_FOUND` for a
+  `market_key` no product has. `review_sentiment` scores the window ending at the workspace clock,
+  rounds to 4 decimals (0 with no reviews), and highlights the 5 shortest distinct texts.
 
 - **Catalog location.** `call_tool` validates args against the catalog found through
   `AM_TOOL_CATALOG_PATH`, else the first `contracts/tools/tool-catalog.yaml` found walking up from
