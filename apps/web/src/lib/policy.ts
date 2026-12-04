@@ -64,11 +64,9 @@ const DEFAULT_DAYS = [1, 2, 3, 4, 5];
 const DEFAULT_START = "09:00";
 const DEFAULT_END = "17:00";
 
-/**
- * WORKAROUND: `GET /tools` (ToolDescriptorView) does not include the catalog's `facts` or
- * `always_requires_approval`, which the editor needs (08 §3.8). These mirror
- * `contracts/tools/tool-catalog.yaml`; tools missing here only get "Always ask".
- */
+// WORKAROUND: `GET /tools` (ToolDescriptorView) does not include the catalog's `facts` or
+// `always_requires_approval`, which the editor needs (08 §3.8). These mirror
+// `contracts/tools/tool-catalog.yaml`; tools missing here only get "Always ask".
 export const TOOL_FACTS: Record<string, string[]> = {
   "helpdesk.reply_ticket": [],
   "helpdesk.escalate_ticket": [],
@@ -83,7 +81,7 @@ export const TOOL_FACTS: Record<string, string[]> = {
   "stripe.finalize_invoice": ["total_cents"],
 };
 
-/** WORKAROUND: catalog tools with `always_requires_approval` (platform floor rules). */
+// WORKAROUND: catalog tools with `always_requires_approval` (platform floor rules); see above.
 export const PLATFORM_APPROVAL_TOOLS: string[] = ["stripe.finalize_invoice"];
 
 /** Labels from 08 §3.8; other facts fall back to a readable name. */
