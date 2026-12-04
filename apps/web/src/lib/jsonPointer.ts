@@ -16,7 +16,8 @@ function decodeSegment(segment: string): string {
 export function toErrorSchema(errors: FieldError[], stripPrefix?: string): ErrorSchema {
   const root: Record<string, unknown> = {};
   for (const { path, message } of errors) {
-    let segments = path.split("/").slice(1).map(decodeSegment);
+    // Empty pointers ("" or "/") are errors on the whole object (rjsf root `__errors`).
+    let segments = path.split("/").filter(Boolean).map(decodeSegment);
     if (stripPrefix && segments[0] === stripPrefix) segments = segments.slice(1);
     let node = root;
     for (const segment of segments) {
