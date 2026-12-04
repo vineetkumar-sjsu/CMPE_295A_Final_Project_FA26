@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "../../api/client";
-import type { DeliveryMode, Installation, JsonObject } from "../../api/types";
+import type { components } from "../../api/schema";
+import type { DeliveryMode, Installation, JsonObject, Policy } from "../../api/types";
 
 export function useInstallations() {
   return useQuery({
@@ -29,6 +30,8 @@ export interface InstallInput {
   mode: DeliveryMode;
   config: JsonObject;
   approved_permissions: string[];
+  /** P2: the policy editor's result (08 §3.3 step 5). */
+  policy?: Policy | null;
 }
 
 export function useCreateInstallation() {
@@ -47,7 +50,7 @@ export function useCreateInstallation() {
 export function usePatchInstallation(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { config: JsonObject }) =>
+    mutationFn: (body: components["schemas"]["InstallationPatch"]) =>
       unwrap(
         api.PATCH("/api/v1/installations/{installation_id}", {
           params: { path: { installation_id: id } },
@@ -57,7 +60,73 @@ export function usePatchInstallation(id: string) {
     onSuccess: (inst) => {
       qc.setQueryData(["installation", id], inst);
       void qc.invalidateQueries({ queryKey: ["installations"] });
+      void qc.invalidateQueries({ queryKey: ["policy", id] });
     },
+  });
+}
+
+/** P2: pause (cancels running runs, blocks actions within 5 s) or resume (08 §3.4). */
+export function useSetPaused(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (paused: boolean) =>
+      unwrap(
+        paused
+          ? api.POST("/api/v1/installations/{installation_id}/pause", {
+              params: { path: { installation_id: id } },
+            })
+          : api.POST("/api/v1/installations/{installation_id}/resume", {
+              params: { path: { installation_id: id } },
+            }),
+      ),
+    onSuccess: (inst) => {
+      qc.setQueryData(["installation", id], inst);
+      void qc.invalidateQueries({ queryKey: ["installations"] });
+      void qc.invalidateQueries({ queryKey: ["runs"] });
+    },
+  });
+}
+
+/** `["policy", installationId]`: the policy plus `effective_rules` (incl. platform rules). */
+export function usePolicy(id: string) {
+  return useQuery({
+    queryKey: ["policy", id],
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/installations/{installation_id}/policy", {
+          params: { path: { installation_id: id } },
+        }),
+      ),
+  });
+}
+
+export function usePutPolicy(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (policy: Policy) =>
+      unwrap(
+        api.PUT("/api/v1/installations/{installation_id}/policy", {
+          params: { path: { installation_id: id } },
+          body: { policy },
+        }),
+      ),
+    onSuccess: (data) => {
+      qc.setQueryData(["policy", id], data);
+      void qc.invalidateQueries({ queryKey: ["installation", id] });
+      void qc.invalidateQueries({ queryKey: ["spendToday", id] });
+    },
+  });
+}
+
+export function useSpendToday(id: string) {
+  return useQuery({
+    queryKey: ["spendToday", id],
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/installations/{installation_id}/spend-today", {
+          params: { path: { installation_id: id } },
+        }),
+      ),
   });
 }
 

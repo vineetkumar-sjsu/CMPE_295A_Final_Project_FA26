@@ -10,6 +10,8 @@ import {
   makeRunSummary,
   supportTriageDetail,
   supportTriageSummary,
+  toolsList,
+  DEFAULT_POLICY,
 } from "../test/fixtures";
 import { apiError, makeUser, mockApi, renderApp, renderWithProviders } from "../test/utils";
 
@@ -156,6 +158,7 @@ describe("install wizard", () => {
       [`GET /api/v1/installations/${INSTALLATION_ID}`]: makeInstallation(),
       "GET /api/v1/runs": empty,
       "GET /api/v1/installations": empty,
+      "GET /api/v1/tools": toolsList,
     });
   }
 
@@ -174,8 +177,10 @@ describe("install wizard", () => {
     );
     fireEvent.click(next);
 
-    // No settings step in ready-to-use mode.
+    // No settings step in ready-to-use mode; the policy step comes next (reply = side effect).
     expect(screen.queryByText("Settings", { selector: "li" })).toBeNull();
+    await screen.findByRole("button", { name: "Add rule" });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.click(screen.getByRole("button", { name: "Install" }));
 
     await waitFor(() =>
@@ -192,6 +197,7 @@ describe("install wizard", () => {
         "tool:helpdesk.list_tickets",
         "input:ask",
       ],
+      policy: DEFAULT_POLICY,
     });
     expect(await screen.findByText("Installed")).toBeTruthy();
   });
@@ -231,6 +237,8 @@ describe("install wizard", () => {
     fireEvent.change(tickets, { target: { value: "20" } });
     fireEvent.change(screen.getByLabelText(/Sign-off/), { target: { value: "Bye" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByRole("button", { name: "Add rule" });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.click(await screen.findByRole("button", { name: "Install" }));
 
     // CONFIG_INVALID sends the user back to Settings with the message under the field.
@@ -243,6 +251,8 @@ describe("install wizard", () => {
     });
 
     fireEvent.change(screen.getByLabelText(/Sign-off/), { target: { value: "Thanks" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByRole("button", { name: "Add rule" });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.click(await screen.findByRole("button", { name: "Install" }));
     await waitFor(() =>
@@ -267,7 +277,7 @@ describe("install wizard", () => {
       within(steps)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual(["1. Permissions", "2. Settings", "3. Review"]);
+    ).toEqual(["1. Permissions", "2. Settings", "3. Policy", "4. Review"]);
   });
 });
 

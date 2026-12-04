@@ -1,4 +1,5 @@
 import type {
+  ToolDescriptorView,
   AgentDetail,
   AgentSummary,
   InputRequest,
@@ -233,3 +234,41 @@ export function makeVersion(overrides: Partial<VersionDetail> = {}): VersionDeta
     ...overrides,
   };
 }
+
+function tool(
+  name: string,
+  title: string,
+  side_effect: boolean,
+  risk: ToolDescriptorView["risk"] = side_effect ? "high" : "low",
+): ToolDescriptorView {
+  return {
+    name,
+    title,
+    description: `${title}.`,
+    risk,
+    side_effect,
+    connector: name.split(".")[0]!,
+  };
+}
+
+/** `GET /tools` response used by the policy editor and the run timeline. */
+export const toolsList: { items: ToolDescriptorView[] } = {
+  items: [
+    tool("helpdesk.list_tickets", "List helpdesk tickets", false),
+    tool("helpdesk.reply_ticket", "Reply to helpdesk tickets", true),
+    tool("helpdesk.escalate_ticket", "Escalate helpdesk tickets", true, "medium"),
+    tool("stripe.list_charges", "List Stripe charges", false),
+    tool("stripe.create_refund", "Refund a Stripe charge", true),
+    tool("stripe.finalize_invoice", "Finalize and send an invoice", true),
+  ],
+};
+
+/** The policy an agent without `default_policy` is installed with (all defaults). */
+export const DEFAULT_POLICY = {
+  timezone: "UTC",
+  spend_cap_cents_per_day: null,
+  max_side_effects_per_day: null,
+  working_hours: null,
+  approval_rules: [],
+  blocked_tools: [],
+};
