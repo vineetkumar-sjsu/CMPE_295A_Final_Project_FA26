@@ -367,6 +367,7 @@ dependencies = [
     { name = "am-common" },
     { name = "am-contracts" },
     { name = "demo-saas-core" },
+    { name = "httpx" },
 ]
 
 [package.metadata]
@@ -374,6 +375,7 @@ requires-dist = [
     { name = "am-common", editable = "packages/am_common" },
     { name = "am-contracts", editable = "packages/am_contracts" },
     { name = "demo-saas-core", editable = "packages/demo_saas_core" },
+    { name = "httpx", specifier = ">=0.29,<0.30" },
 ]
 
 [[package]]
