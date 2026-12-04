@@ -26,8 +26,23 @@ AM_WEB_API_TARGET=http://localhost:8080 npx vite preview   # :4173, proxies /api
 AM_BASE_URL=http://127.0.0.1:4173 npm run e2e
 ```
 
-`AM_E2E_RUN_TIMEOUT_MS` (default 180000) bounds how long the P1 flow waits for the run to ask for
-approval and to succeed. The Support Triage flows skip themselves when that agent is not published.
+`AM_E2E_RUN_TIMEOUT_MS` (default 180000) bounds how long the P1/P2 flows wait for a run to ask for
+approval and to succeed. The Support Triage flows skip themselves when that agent is not published;
+the P2 flow (`e2e/p2.spec.ts`) skips when support-refund is not published (the P2 demo publishes
+it). Without `AM_STRIPE_TEST_KEY` the P2 flow intercepts the one `POST /api/v1/connections` with a
+test key in the browser (the broker would verify a fake key with api.stripe.com and answer
+`CREDENTIAL_INVALID`); the live-key rejection still goes to the real API.
+
+Security headers (P2-SP-05) live in `nginx.conf`, i.e. only on the built image; the dev Caddy sets
+no CSP. `src/security/headers.test.ts` checks the config in `npm test`. To check a served build:
+
+```sh
+npm run build
+docker run -d --rm --name am-web-csp -p 127.0.0.1:8099:8080 \
+  -v "$PWD/dist:/usr/share/nginx/html:ro" -v "$PWD/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+  nginxinc/nginx-unprivileged:1.28-alpine          # or: docker build -t am-web . && docker run …
+AM_WEB_STATIC_URL=http://127.0.0.1:8099 npx playwright test e2e/security.spec.ts
+```
 
 ## Layout
 
@@ -35,11 +50,13 @@ approval and to succeed. The Support Triage flows skip themselves when that agen
 src/
   api/          client.ts (openapi-fetch + CSRF/401 middleware), errors.ts (ApiError), types.ts, schema.d.ts (generated)
   components/   layout, ApprovalCard, PreviewBlocks, RunTimeline, AgentCard, SchemaForm (rjsf), Modal, Tabs, Toast, …
-  features/     TanStack Query hooks per feature (auth, catalog, installations, runs, approvals, developer)
+  features/     TanStack Query hooks per feature (auth, catalog, installations, runs, approvals, developer,
+                connections, automation = schedules/webhooks/knowledge, usage = usage/audit)
   pages/        one component per route (router.tsx lists them)
-  lib/          formatting, JSON pointer → rjsf errors, small hooks
+  lib/          formatting, JSON pointer → rjsf errors, policy editor model (policy.ts), small hooks
+  security/     header test for nginx.conf (P2-SP-05)
   test/         fetch/EventSource doubles, fixtures, vitest setup
-e2e/            Playwright specs (smoke, P1 flows) with axe checks
+e2e/            Playwright specs (smoke, P1 and P2 flows, security) with axe checks
 ```
 
 ## Implementation decisions
@@ -65,9 +82,13 @@ e2e/            Playwright specs (smoke, P1 flows) with axe checks
   and `noHtml5Validate`, so ajv8 errors and server errors both show inline under the fields.
   `SchemaForm` keeps the entered values when the caller does not control `formData`, so a server
   error does not reset the form.
-- **Install wizard.** Steps: Mode (only with 2+ modes), Permissions, Settings (configurable only),
-  Review. Connections and Policy are Phase 2. `version_id` is the latest listed version.
-  `CONFIG_INVALID` sends the user back to Settings with the messages under the fields.
+- **Install wizard.** Steps: Mode (only with 2+ modes), Permissions, Connections (configurable mode
+  with `required_connections`), Settings (configurable only), Policy, Review. The Policy step is
+  shown when the agent has a side-effect permission or a `default_policy` ("only when relevant");
+  it is prefilled from `default_policy` and its result is always sent as `policy`. The Connections
+  step blocks Next until every required connector has an active connection and offers the inline
+  "Add Stripe test key" form. `version_id` is the latest listed version. `CONFIG_INVALID` sends the
+  user back to Settings and `POLICY_INVALID` back to Policy, with the messages under the fields.
 - **Run now and input schemas.** `Installation` does not include its manifest, so Run now reads
   `input_schema` from the catalog detail of the agent, which describes the latest listed version.
   The button stays disabled until that has loaded. Internal agents are not in the catalog: the 404
@@ -98,9 +119,9 @@ e2e/            Playwright specs (smoke, P1 flows) with axe checks
   `expired` and `cancelled` lists newest first, because the API filters one state at a time.
 - **Installations list "last run".** One `GET /runs?installation_id=…&limit=1` per row; fine for the
   handful of installations a tenant has.
-- **Developer pages.** The build column shows the newest uploaded version (the list is newest
-  first). While building, the version and build log are refetched every 3 s, the log auto-scrolls,
-  and it is fetched once more when the build ends. Certification and analytics are P2/P3.
+- **Developer pages.** The build and certification columns show the newest uploaded version (the
+  list is newest first). While building or certifying, the version and build log are refetched
+  every 3 s, the log auto-scrolls, and it is fetched once more when the build ends. Analytics are P3.
 - **API tokens.** The raw token exists only in the creation modal. Closing it clears the component
   state and the mutation result.
 - **Markdown.** `react-markdown` + `rehype-sanitize`, plus **`remark-gfm` 4.0.1** (the one
@@ -114,3 +135,68 @@ e2e/            Playwright specs (smoke, P1 flows) with axe checks
   `AM_WEB_API_TARGET` preview proxy in `vite.config.ts` only affects `vite preview`.
 - **Bundle size.** The single bundle is about 530 kB minified (rjsf and ajv), so Vite prints its
   chunk-size warning. Route-level code splitting can come later if it matters.
+
+## Phase 2 decisions
+
+- **Policy editor (`lib/policy.ts`, `components/PolicyEditor.tsx`).** The editor keeps a form model
+  of strings (dollars, empty = no cap/limit) so typing never loses input; `policyToForm` /
+  `formToPolicy` convert to and from the `Policy` model (`*_cents` facts and the cap are entered in
+  dollars and sent as integer cents, parsed without floating point). `validatePolicyForm` runs
+  before saving and `POLICY_INVALID` paths map back to the same fields. The live preview uses the
+  control API's wording (am_policy `rule_texts`), so it matches `effective_rules` after saving.
+  Rules for tools that have facts start as "Ask when …", others as "Always ask". The tool list is
+  the installation's side-effect tools (approved `tool:*` capabilities whose `/tools` entry has
+  `side_effect`).
+- **Platform floor rules.** In the Policy tab they are read from `effective_rules` (lines ending in
+  "(platform rule)"); in the wizard and the agent detail page they come from the workaround list
+  below. They are shown read-only with a lock icon and are never part of the saved policy.
+- **Trust.** The card badge is "Reliability NN%" (green ≥ 0.9, amber ≥ 0.75, red below) plus
+  "✓ Certified" when `cert_state = passed`; agents without `pass_k` stay "Unverified". The detail
+  Trust box links to `/marketplace/:slug/versions/:version/certification` (a route 08 implies but
+  does not list) for the latest listed version when it has a report.
+- **Certification report.** One component for the public page and the developer version page.
+  Developer trials show scenario, trial, result (forbidden effect for injections), cost, duration,
+  failures and the certification run id. The run id is plain text: certification runs belong to
+  the certification tenant, so `/runs/:id` is not viewable by the developer.
+- **Upgrade/rollback.** The version select lists the catalog's listed versions. "Change version"
+  first sends `PATCH {version_id}`; when the permissions differ the API answers
+  `PERMISSIONS_NOT_APPROVED` with `missing`/`extra`, which the card shows as the diff with a
+  re-approval checkbox, then re-sends with `approved_permissions` = current − extra + missing.
+- **Pause/Resume.** Confirm dialog with the 08 text. Pause and Resume are separately keyed buttons
+  so the DOM button is not reused (a reused button animates from white to blue and fails axe
+  contrast for a moment).
+- **Schedules / webhooks tabs** show a short explanation instead of the form when the agent's
+  manifest (catalog detail, latest listed version) lacks the `schedule` / `webhook` trigger;
+  Knowledge does the same when `knowledge:search` is not approved. Documents in `processing` are
+  polled every 2 s. "Send a test ticket" opens the sandbox UI's tickets tab (where its
+  "Simulate a new ticket" form is) in a new tab. The webhook secret exists only in the creation
+  modal.
+- **Usage.** The default range is the last 30 days including today (local dates). Days without
+  runs are filled with zeros. Runs and cost are two separate single-series bar charts (no dual
+  axis), each with a text summary for screen readers and a table view. "Export runs CSV" is a plain
+  same-origin download link to `/api/v1/runs/export.csv` (cookie auth, GET needs no CSRF header);
+  each installation row has its own CSV link.
+- **Audit.** Filters are kept in the URL; the action field suggests the actions the control API
+  writes; a run id is only sent once it is a full UUID.
+- **Connections.** Adding a key replaces the current Stripe connection (API behaviour, stated in the
+  UI). The key input is a password field and is cleared after a successful save.
+- **Security (P2-SP-05).** CSP, nosniff and Referrer-Policy are in `nginx.conf` only, at server
+  level with `always` (a `location` with its own `add_header` would silently drop them). ESLint
+  forbids importing `react-markdown`/`rehype-raw` anywhere but `components/Markdown.tsx` and bans
+  `dangerouslySetInnerHTML`, so every markdown render is sanitised. The XSS Playwright test serves
+  the catalog responses from the browser so it needs no malicious published agent; it passes both
+  against `vite preview` (no CSP, so sanitising alone stops it) and against the nginx build.
+- **Dependencies.** None added in Phase 2.
+
+### Workarounds (API gaps)
+
+- **`/tools` has no `facts` / `always_requires_approval`.** 08 §3.8 builds the "Ask when <fact>"
+  choices from the tool catalog's `facts`, but `ToolDescriptorView` only has name, title,
+  description, risk, side_effect and connector. `lib/policy.ts` mirrors the facts
+  (`TOOL_FACTS`) and the always-ask tools (`PLATFORM_APPROVAL_TOOLS`) from
+  `contracts/tools/tool-catalog.yaml`, marked `// WORKAROUND:`. Adding both fields to
+  `ToolDescriptorView` would remove it.
+- **Knowledge upload body.** The generated type for the multipart upload is `{file: string}`; the
+  client sends a real `FormData` through `bodySerializer` and passes a placeholder `body` only to
+  satisfy the type (`features/automation/hooks.ts`, marked `// WORKAROUND:`). Typing the field as
+  binary (`format: binary`) in the export would remove it.
