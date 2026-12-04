@@ -17,6 +17,7 @@ class Settings(BaseServiceSettings):
 
     run_token_key: str = "dev-run-token-key-change-me-0123456789abcdef"  # noqa: S105 (dev default)
     status_cache_s: float = 2.0
+    rate_limit_per_s: float = 50.0  # per run token on /sdk/v1 (11 P2-SP-05); 0 disables
 
     # P2: vault (05 §5.1). "version:base64(32 bytes)" comma list.
     broker_master_keys: str = ""

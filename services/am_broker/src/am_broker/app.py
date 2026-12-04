@@ -53,6 +53,7 @@ from am_broker.auth import Principal, authenticate
 from am_broker.control import ControlClient
 from am_broker.crypto import Vault
 from am_broker.executor import Executor, LiveBackend
+from am_broker.ratelimit import rate_limit_middleware
 from am_broker.settings import Settings
 from am_broker.stripe_live import LiveStripe
 from am_broker.tokens import mint_for_run, refresh_if_needed, verify
@@ -509,6 +510,7 @@ def create_app(
     app.router.lifespan_context = lifespan
     app.state.broker = broker
     app.include_router(_sdk_router(broker))
+    app.middleware("http")(rate_limit_middleware(settings.rate_limit_per_s))
     return app
 
 

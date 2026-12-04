@@ -645,3 +645,40 @@ def test_invoice_facts_come_from_the_sandbox(h: BrokerHarness) -> None:
     assert calls["stripe.create_draft_invoice"]["facts"] == {"total_cents": total}
     fin_call = calls["stripe.finalize_invoice"]
     assert (fin_call["facts"], fin_call["decision"]) == ({"total_cents": total}, "pending")
+
+
+# --- P2-SP-05: rate limit -------------------------------------------------------------------
+
+
+def test_token_bucket_refills() -> None:
+    from am_broker.ratelimit import TokenBuckets
+
+    now = [0.0]
+    b = TokenBuckets(50, clock=lambda: now[0])
+    assert all(b.take("t") == 0 for _ in range(50))
+    wait = b.take("t")
+    assert wait == pytest.approx(1 / 50)
+    assert b.take("other") == 0  # per token
+    now[0] += 0.1  # 5 tokens back
+    assert all(b.take("t") == 0 for _ in range(5))
+    assert b.take("t") > 0
+    now[0] += 10
+    assert all(b.take("t") == 0 for _ in range(50))  # capped at capacity
+
+
+def test_rate_limit_is_per_run_token(h: BrokerHarness) -> None:
+    r1, r2 = Run(h), Run(h)
+    r1.handshake()
+    codes = [r1.post("/sdk/v1/heartbeat", {}).status_code for _ in range(80)]
+    assert codes.count(429) >= 20 and set(codes) <= {200, 429}
+    limited = next(
+        resp
+        for resp in (r1.post("/sdk/v1/heartbeat", {}) for _ in range(5))
+        if resp.status_code == 429
+    )
+    e = err(limited, 429, "RATE_LIMITED")
+    assert e["details"] == {"limit_per_s": 50.0}
+    assert limited.headers["Retry-After"] == "1"
+    r2.handshake()  # another token is unaffected
+    assert r2.post("/sdk/v1/heartbeat", {}).status_code == 200
+    assert h.server.url and h.internal.get("/healthz").status_code == 200
