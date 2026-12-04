@@ -174,12 +174,8 @@ export function TokensPage() {
                     {t.revoked_at ? (
                       <Badge>Revoked</Badge>
                     ) : (
-                      <Button
-                        variant="danger"
-                        onClick={() => setRevoking(t)}
-                        aria-label={`Revoke ${t.name}`}
-                      >
-                        Revoke
+                      <Button variant="danger" onClick={() => setRevoking(t)}>
+                        Revoke <span className="sr-only">{t.name}</span>
                       </Button>
                     )}
                   </td>

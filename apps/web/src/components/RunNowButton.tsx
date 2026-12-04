@@ -41,9 +41,15 @@ export function RunNowButton({
         variant={variant}
         disabled={disabled}
         onClick={() => (inputSchema ? setOpen(true) : run(null))}
-        aria-label={`Run ${installation.agent.name} now`}
       >
-        {start.isPending ? "Starting…" : "Run now"}
+        {start.isPending ? (
+          "Starting…"
+        ) : (
+          // Accessible name "Run <agent> now" while the visible label stays "Run now".
+          <span>
+            Run <span className="sr-only">{installation.agent.name}</span> now
+          </span>
+        )}
       </Button>
       {!open && <ErrorBanner error={start.error} />}
       {open && inputSchema && (
